@@ -88,6 +88,27 @@ def test_config_validation_reports_every_error(client, admin):
         assert fragment in r.json()["detail"], fragment
 
 
+def test_malformed_config_is_rejected_and_never_stored(client, admin):
+    """Each of these used to end in a 500, at creation or later at every run on the stored configuration."""
+    criteria = rules.DEFAULT_CONFIG["criteria"]
+    malformed = (
+        {},
+        {"criteria": None},
+        {"criteria": [1]},
+        {"criteria": criteria, "name": ["x"]},
+        {"criteria": criteria, "eliminatory": [{"key": "gpa", "op": ">=", "value": "high"}]},
+        {"criteria": criteria, "bonuses": [{"key": "gpa", "op": "in", "value": 3, "points": 1}]},
+        {"criteria": criteria, "bonuses": [{"key": "english_cefr", "op": "in", "value": ["Z9"], "points": 1}]},
+    )
+    for bad in malformed:
+        r = client.post("/api/admin/configs", json=bad, headers=admin)
+        assert r.status_code == 422, (bad, r.text)
+    nan = '{"criteria": [{"key": "gpa", "weight": NaN, "min": 0, "max": 4}]}'  # once stored, it broke the list below
+    r = client.post("/api/admin/configs", content=nan, headers={**admin, "Content-Type": "application/json"})
+    assert r.status_code == 422, r.text
+    assert [c["id"] for c in client.get("/api/admin/configs", headers=admin).json()] == [DEFAULT_ID]
+
+
 def test_config_versions_are_content_addressed(client, admin):
     cfg = {**rules.DEFAULT_CONFIG, "criteria": [{"key": "gpa", "weight": 1, "min": 0, "max": 4}]}
     first = client.post("/api/admin/configs", json=cfg, headers=admin)
