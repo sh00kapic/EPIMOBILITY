@@ -59,6 +59,58 @@ def test_validate_rejects_bad_config():
         raise AssertionError("Problem accepted unknown keys")
 
 
+def errors_of(config):
+    """Message of the ValueError raised by `validate`; any other outcome fails the test."""
+    try:
+        rules.validate(config, student_keys=set(), university_keys=set())
+    except ValueError as e:
+        return str(e)
+    raise AssertionError(f"invalid config accepted: {config}")
+
+
+def test_validate_reports_malformed_config_instead_of_crashing():
+    """A configuration is untrusted JSON: whatever its shape, the answer is a ValueError that names the entry."""
+    crit, gpa = CFG["criteria"], {"key": "gpa", "weight": 1, "min": 0, "max": 4}
+    for config, expected in (
+        ([], "object required"),
+        ({}, "criteria: list required"),
+        ({"criteria": None}, "criteria: list required"),
+        ({"criteria": [1]}, "criteria[0]: object required"),
+        ({"criteria": crit, "name": ["x"]}, "name: string required"),
+        ({"criteria": crit, "bonuses": {}}, "bonuses: list required"),
+        ({"criteria": crit, "eliminatory": "gpa"}, "eliminatory: list required"),
+        ({"criteria": crit, "tie_break": [None]}, "tie_break[0]: object required"),
+        ({"criteria": crit, "overrides": []}, "overrides: object required"),
+        ({"criteria": [{**gpa, "key": ["gpa"]}]}, "criteria[0]: string 'key' required"),
+        ({"criteria": [{**gpa, "default": ""}]}, "criteria[0]: numeric 'default' required"),
+        ({"criteria": [{**gpa, "weight": float("nan")}]}, "numbers must be finite"),
+        ({"criteria": [{**gpa, "weight": 10**400}]}, "numbers must be finite"),
+        ({"criteria": crit, "eliminatory": [{"key": "gpa", "op": ["in"], "value": 1}]}, "eliminatory[0]: unknown op"),
+        ({"criteria": crit, "eliminatory": [{"key": "gpa", "op": ">=", "ref": ["min_gpa"]}]}, "string 'ref' required"),
+    ):
+        assert expected in errors_of(config), config
+    try:  # a run on a configuration stored before these checks existed fails the same way
+        algorithms.Problem([uni("U0")], [mk("S1")], {})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Problem accepted a configuration without criteria")
+
+
+def test_validate_rejects_constants_the_engine_cannot_compare():
+    """`gpa >= "high"` or `gpa in 3` used to be accepted and stored, then crashed every run."""
+    for section, rule, expected in (
+        ("eliminatory", {"key": "gpa", "op": ">=", "value": "high"}, "numeric 'value' required"),
+        ("bonuses", {"key": "gpa", "op": ">", "value": None, "points": 1}, "numeric 'value' required"),
+        ("bonuses", {"key": "gpa", "op": "in", "value": 3, "points": 1}, "list 'value' required"),
+        ("bonuses", {"key": "gpa", "op": "<", "value": 1, "default": [], "points": 1}, "numeric 'default' required"),
+        ("eliminatory", {"key": "gpa", "op": ">=", "ref": "min_gpa", "default": "x"}, "numeric 'default' required"),
+        ("bonuses", {"key": "english_cefr", "op": "in", "value": ["C1", "Z9"], "points": 1}, "CEFR level 'Z9'"),
+        ("eliminatory", {"key": "english_cefr", "op": "~", "value": "Z9"}, "CEFR level 'Z9'"),  # with the op error
+    ):
+        assert expected in errors_of({"criteria": CFG["criteria"], section: [rule]}), rule
+
+
 def test_eliminatory_threshold_blocks_and_explains():
     u = uni("U0", min_gpa=3.5, min_cefr="C1")
     s = mk("S1", gpa=3.0, toeic=800)
@@ -197,6 +249,19 @@ def test_cefr_constant_threshold_in_letters():
     assert rules.failed_thresholds(s, uni("U0"), cfg) == []
 
 
+def test_cefr_levels_in_a_list_are_applied_like_single_levels():
+    cfg = copy.deepcopy(CFG)
+    cfg["bonuses"] = [{"key": "english_cefr", "op": "in", "value": ["C1", "C2"], "points": 10}]
+    cfg["eliminatory"] = [{"key": "english_cefr", "op": "in", "value": ["C1", "C2"]}]
+    rules.validate(cfg)
+    c1, b2 = mk("S1", gpa=4.0, toeic=990, assoc=100), mk("S2", toeic=800)
+    assert rules.score(c1, CFG) == 100.0 and rules.score(c1, cfg) == 110.0  # C1 is in the list: bonus granted
+    assert rules.score(b2, cfg) == rules.score(b2, CFG)  # B2 is not
+    assert rules.failed_thresholds(c1, uni("U0"), cfg) == []
+    failed = rules.failed_thresholds(b2, uni("U0"), cfg)
+    assert failed[0]["value"] == "B2" and failed[0]["threshold"] == ["C1", "C2"]  # explained in letters
+
+
 def test_university_attribute_threshold_without_code():
     cfg = copy.deepcopy(CFG)
     cfg["eliminatory"].append({"key": "associative", "op": ">=", "ref": "min_associative"})
@@ -264,7 +329,7 @@ def test_golden_hashes_pin_engine_behaviour():
     generator.draw_lottery(students, 42)
     res, _ = solve(unis, students)
     assert (ENGINE_VERSION, generator.dataset_hash(unis, students), res.output_hash()) == (
-        "1.0.0",
+        "1.0.1",
         "07c99f5f367c5f32",
         "8d3822f1957c1f63",
     )

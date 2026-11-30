@@ -31,6 +31,7 @@ STUDENT_KEYS = {"gpa", "english_score", "english_pct", "english_cefr", "associat
 UNIVERSITY_KEYS = {"capacity", "min_gpa", "min_cefr"}
 CEFR_KEYS = {"english_cefr", "min_cefr"}
 NUM = (int, float)
+ORDERED = {">=", "<=", ">", "<"}  # they compare magnitudes: their constants must be numbers
 
 DEFAULT_CONFIG = {
     "name": "Default configuration",
@@ -70,68 +71,113 @@ def config_id(config) -> str:
 
 
 def _const(key, v):
-    """Rule constant: a CEFR level in letters becomes its ordinal."""
+    """Rule constant: a CEFR level in letters becomes its ordinal, also inside the list of an `in`."""
+    if isinstance(v, list):
+        return [_const(key, x) for x in v]
     return CEFR.index(v) if key in CEFR_KEYS and isinstance(v, str) and v in CEFR else v
 
 
 def validate(config, student_keys=None, university_keys=None):
-    """Raises ValueError listing ALL errors. With `student_keys` / `university_keys` (attributes actually present in
-    the data), also checks that each key exists: a typo is rejected before the run."""
+    """Raises ValueError listing ALL errors. The configuration is untrusted JSON: a wrong shape or type is one more
+    error in the list, never another exception. With `student_keys` / `university_keys` (attributes actually present
+    in the data), also checks that each key exists: a typo is rejected before the run."""
+    if not isinstance(config, dict):
+        raise ValueError("invalid configuration: object required")
     errors = []
     known_s = STUDENT_KEYS | set(student_keys or ()) if student_keys is not None else None
     known_u = UNIVERSITY_KEYS | set(university_keys or ()) if university_keys is not None else None
 
+    def entries(where, items):
+        """Rules of a list, each with its label. A malformed list or entry is reported, then skipped."""
+        if not isinstance(items, list):
+            errors.append(f"{where}: list required")
+            return
+        for i, item in enumerate(items):
+            if isinstance(item, dict):
+                yield f"{where}[{i}]", item
+            else:
+                errors.append(f"{where}[{i}]: object required")
+
     def key_ok(where, key):
-        if key is None:
-            errors.append(f"{where}: missing 'key'")
+        if not isinstance(key, str):
+            errors.append(f"{where}: string 'key' required")
         elif known_s is not None and key not in known_s:
             errors.append(
                 f"{where}: unknown key {key!r} (built-in: {sorted(STUDENT_KEYS)}, "
                 f"attributes: {sorted(known_s - STUDENT_KEYS)})"
             )
 
+    def condition_ok(where, rule):
+        """Operator and constants of a threshold or bonus: the comparison must be possible on every student."""
+        op, cefr = rule.get("op"), isinstance(rule.get("key"), str) and rule["key"] in CEFR_KEYS
+        if not isinstance(op, str) or op not in OPS:
+            errors.append(f"{where}: unknown op {op!r}")
+            op = None
+        value = rule.get("value")
+        for level in value if isinstance(value, list) else [value]:
+            if cefr and isinstance(level, str) and level not in CEFR:
+                errors.append(f"{where}: unknown CEFR level {level!r}")
+        if op == "in" and "value" in rule and not isinstance(value, list):
+            errors.append(f"{where}: list 'value' required with 'in'")
+
+        def magnitude(v):  # a CEFR key also takes its levels in letters, checked just above
+            return isinstance(v, NUM) or (cefr and isinstance(v, str))
+
+        if op in ORDERED and "value" in rule and not magnitude(value):
+            errors.append(f"{where}: numeric 'value' required with {op!r}")
+        if op in ORDERED and rule.get("default") is not None and not magnitude(rule["default"]):
+            errors.append(f"{where}: numeric 'default' required with {op!r}")
+
     def check_criteria(where, items):
-        for i, c in enumerate(items):
-            key_ok(f"{where}[{i}]", c.get("key"))
+        for at, c in entries(where, items):
+            key_ok(at, c.get("key"))
             if not isinstance(c.get("weight"), NUM):
-                errors.append(f"{where}[{i}]: numeric 'weight' required")
+                errors.append(f"{at}: numeric 'weight' required")
             if not (isinstance(c.get("min"), NUM) and isinstance(c.get("max"), NUM) and c["min"] < c["max"]):
-                errors.append(f"{where}[{i}]: 'min' < 'max' required")
+                errors.append(f"{at}: 'min' < 'max' required")
+            if c.get("default") is not None and not isinstance(c["default"], NUM):
+                errors.append(f"{at}: numeric 'default' required")
 
     def check_bonuses(where, items):
-        for i, b in enumerate(items):
-            key_ok(f"{where}[{i}]", b.get("key"))
+        for at, b in entries(where, items):
+            key_ok(at, b.get("key"))
             if "value" not in b:
-                errors.append(f"{where}[{i}]: 'value' required")
-            elif b.get("key") in CEFR_KEYS and isinstance(b["value"], str) and b["value"] not in CEFR:
-                errors.append(f"{where}[{i}]: unknown CEFR level {b['value']!r}")
-            if b.get("op") not in OPS:
-                errors.append(f"{where}[{i}]: unknown op {b.get('op')!r}")
+                errors.append(f"{at}: 'value' required")
+            condition_ok(at, b)
             if not isinstance(b.get("points"), NUM):
-                errors.append(f"{where}[{i}]: numeric 'points' required")
+                errors.append(f"{at}: numeric 'points' required")
 
-    check_criteria("criteria", config.get("criteria", []))
+    try:  # NaN, Infinity or an integer beyond float range, anywhere: it could not be hashed, stored or sent back
+        json.dumps(_canon(config), allow_nan=False)
+    except (ValueError, OverflowError):
+        errors.append("numbers must be finite")
+    if not isinstance(config.get("name", ""), str):
+        errors.append("name: string required")
+    check_criteria("criteria", config.get("criteria"))
     check_bonuses("bonuses", config.get("bonuses", []))
-    for i, e in enumerate(config.get("eliminatory", [])):
-        key_ok(f"eliminatory[{i}]", e.get("key"))
-        if e.get("op") not in OPS:
-            errors.append(f"eliminatory[{i}]: unknown op {e.get('op')!r}")
+    for at, e in entries("eliminatory", config.get("eliminatory", [])):
+        key_ok(at, e.get("key"))
+        condition_ok(at, e)
         if ("ref" in e) == ("value" in e):
-            errors.append(f"eliminatory[{i}]: exactly one of 'ref' or 'value'")
-        if "ref" in e and known_u is not None and e["ref"] not in known_u:
-            errors.append(f"eliminatory[{i}]: unknown university attribute {e['ref']!r} (known: {sorted(known_u)})")
-        if "value" in e and e.get("key") in CEFR_KEYS and isinstance(e["value"], str) and e["value"] not in CEFR:
-            errors.append(f"eliminatory[{i}]: unknown CEFR level {e['value']!r}")
-    for uid, o in config.get("overrides", {}).items():
+            errors.append(f"{at}: exactly one of 'ref' or 'value'")
+        if "ref" in e and not isinstance(e["ref"], str):
+            errors.append(f"{at}: string 'ref' required")
+        elif "ref" in e and known_u is not None and e["ref"] not in known_u:
+            errors.append(f"{at}: unknown university attribute {e['ref']!r} (known: {sorted(known_u)})")
+    overrides = config.get("overrides", {})
+    if not isinstance(overrides, dict):
+        errors.append("overrides: object required")
+        overrides = {}
+    for uid, o in overrides.items():
         if not isinstance(o, dict) or not (set(o) <= {"criteria", "bonuses"}):
             errors.append(f"overrides[{uid}]: only 'criteria' and 'bonuses' can be overridden")
             continue
         check_criteria(f"overrides[{uid}].criteria", o.get("criteria", []))
         check_bonuses(f"overrides[{uid}].bonuses", o.get("bonuses", []))
-    for i, t in enumerate(config.get("tie_break", [])):
-        key_ok(f"tie_break[{i}]", t.get("key"))
+    for at, t in entries("tie_break", config.get("tie_break", [])):
+        key_ok(at, t.get("key"))
         if t.get("order", "desc") not in ("asc", "desc"):
-            errors.append(f"tie_break[{i}]: 'order' must be asc|desc")
+            errors.append(f"{at}: 'order' must be asc|desc")
     if errors:
         raise ValueError("invalid configuration: " + "; ".join(errors))
     return config
@@ -154,6 +200,8 @@ def university_value(uni, key):
 
 
 def _label(key, v):
+    if isinstance(v, list):
+        return [_label(key, x) for x in v]
     return CEFR[v] if key in CEFR_KEYS and isinstance(v, int) and 0 <= v < len(CEFR) else v
 
 

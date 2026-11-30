@@ -18,3 +18,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions: [sem
 - Docker Compose: database and API in one command, demo dataset loaded at startup.
 - CI: dependency licence check and secret scan across the full history; Dependabot.
 - Ruff: PEP 8 rules completed (`W`, `N`) and line length checked at 120 characters.
+
+### Fixed
+
+- Rule configurations: a malformed configuration (wrong shape or type, constant that cannot be compared,
+  non-finite number) is rejected with a 422 listing every error and is never stored. It used to end in a 500, at
+  creation or at every run on the stored configuration.
+- Rules engine: CEFR levels given in a list (`"op": "in", "value": ["C1", "C2"]`) are compared like single levels
+  and explained in letters; they were silently ignored. `ENGINE_VERSION` becomes 1.0.1.

@@ -109,7 +109,8 @@ Integrity rules enforced by the database rather than by the code: at most 5 dist
     { "key": "absences",     "op": "<",  "value": 15, "default": 0 }  // WITHOUT default, a student without the attribute would be ineligible everywhere
   ],
   "bonuses": [                                         // points added if the condition is true (negative = penalty)
-    { "key": "personal_project", "op": "==", "value": true, "points": 10 }
+    { "key": "personal_project", "op": "==", "value": true, "points": 10 },
+    { "key": "english_cefr", "op": "in", "value": ["C1", "C2"], "points": 5 }  // `in` takes a list; levels as text there too
   ],
   "overrides": {                                       // university-specific weights (criteria and/or bonuses)
     "U017": { "criteria": [ { "key": "english_pct", "weight": 0.7, "min": 0, "max": 100 },
@@ -123,7 +124,7 @@ Integrity rules enforced by the database rather than by the code: at most 5 dist
 }
 ```
 
-Operators: `>= <= > < == != in`. No free-form expressions, no `eval`. `rules.validate(config, student_keys, university_keys)` returns **all** errors at once: types, operators, unknown CEFR levels, and **keys that do not exist in any data** (a typo such as `gpaa` is rejected). The API calls `validate` with the keys actually present in the database; `GET /admin/configs/keys` exposes this list so that the admin form offers the right keys.
+Operators: `>= <= > < == != in`. No free-form expressions, no `eval`. `rules.validate(config, student_keys, university_keys)` returns **all** errors at once: shape and types (the configuration is untrusted JSON: a malformed one is an error in the list, never a crash), operators and the constants they can compare (`in` takes a list; `>= <= > <` a number or, on a CEFR key, a level), unknown CEFR levels, non-finite numbers, and **keys that do not exist in any data** (a typo such as `gpaa` is rejected). The API calls `validate` with the keys actually present in the database; `GET /admin/configs/keys` exposes this list so that the admin form offers the right keys.
 
 Resolving a student key: derived (`english_cefr`, `english_pct`), built-in (`gpa`, `english_score`, `associative`), then `attributes`. On the university side: `capacity`, `min_gpa`, `min_cefr`, then `attributes`. Missing student attribute: `default` if it exists, otherwise 0 points (criterion) or ineligible (threshold, the cautious choice). University attribute missing in a `ref`: the threshold does not apply to that university.
 
@@ -263,7 +264,7 @@ Comparison at the required size (nominal): Gale-Shapley 62.9% 1st wishes, 17.8% 
 ## 11. Tests, CI/CD, operations
 
 **Tests** (`pytest`, one command):
-- engine and generator: `packages/*/tests`, 23 tests, < 3 s: rules (validation, thresholds, bonuses, criterion without code, tie-break, overrides), two algorithms with automatic stability check, generator (reproducibility, bounds, continents), English scale, golden hashes;
+- engine and generator: `packages/*/tests`, 26 tests, < 3 s: rules (validation, thresholds, bonuses, criterion without code, tie-break, overrides), two algorithms with automatic stability check, generator (reproducibility, bounds, continents), English scale, golden hashes;
 - API (`TestClient`, ephemeral Postgres): permissions and cross-access, run → publish → result cycle, identical replay, database → engine mapping, end-to-end measurement;
 - data: `data/universities.json` validated by a JSON schema (100 entries, 6 continents, GPS, each photo with `author`/`license`/`alt`, `cost_of_living.source`, non-empty `sources[]`);
 - the benchmark (`pnpm bench`) is an assertion suite and runs in CI on every PR, report as an artifact (the report is not committed: timings vary, only the checks are comparable).
