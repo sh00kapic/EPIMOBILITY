@@ -1,15 +1,35 @@
-# Node
+# env files (keep .env.example tracked)
+.env
+.env.*
+!.env.example
+
+# dependencies and build output across all packages
 node_modules/
+dist/
+build/
+coverage/
+
 # Python
 __pycache__/
 *.pyc
 .venv/
 .pytest_cache/
 .ruff_cache/
-# Local data and secrets
-*.db
-.env
-# Editors and OS
-.idea/
-.vscode/
+
+# logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# OS and editor junk
 .DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# TypeScript incremental build info
+*.tsbuildinfo
+
+# Local data and database volumes
+*.db
+pgdata/
