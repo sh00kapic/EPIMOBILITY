@@ -1,5 +1,5 @@
 # Algorithms
-Here is a quick explaination on Gale-Shapley algorithm, and how can we use it 
+Here is a quick explaination on Gale-Shapley algorithm, and how can we use it
 for the sake of this project.
 For the moment, this is the only algorithm this document (markdown) will focus.
 
@@ -14,7 +14,7 @@ Our goal is to providing each student their ideal parter university.
 Every student owns their personnal preference :
 - the localisation
 - the cursus provided
-- the level 
+- the level
 - the number of places
 - etc...
 

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 import math
-class University:
 
+
+class University:
     def __init__(self, name: str, preferences: [str]):
         self.name = name
         self.preferences = preferences
         self.choice = None
-        self.rank = { s:i for i,s in enumerate(preferences) }
+        self.rank = {s: i for i, s in enumerate(preferences)}
 
     def reset(self):
         self.choice = None
