@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 from engine.models.University import University
 
-class Student:
 
+class Student:
     def __init__(self, name: str, preferences: [str]):
         self.name = name
         self.preferences = preferences

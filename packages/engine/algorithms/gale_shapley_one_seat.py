@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 from collections import deque
+
 from engine.models.Student import Student
 from engine.models.University import University
 
-class StudentPool:
 
+class StudentPool:
     def __init__(self, pool: [Student]):
         self.pool = pool
         self.student_reject_propposal = None
@@ -19,9 +20,9 @@ class StudentPool:
         return True
 
     def unengage_the_student(self, r: str):
-       for s in self.pool:
-           if r == s.name:
-               s.unengage()
+        for s in self.pool:
+            if r == s.name:
+                s.unengage()
 
     def get_target_uni(self, s: Student, uni_pool: [University]):
         uni_name = s.preferences[s.proposal_index]
@@ -31,8 +32,8 @@ class StudentPool:
 
     def stable_marriage(self, uni_pool: [University], visual=False):
         cycle = 1
-        unis = {u.name:u for u in uni_pool}
-        students = {s.name:s for s in self.pool}
+        unis = {u.name: u for u in uni_pool}
+        students = {s.name: s for s in self.pool}
 
         for s in self.pool:
             s.reset()
@@ -63,7 +64,6 @@ class StudentPool:
             else:
                 free.append(s)
             cycle += 1
-
 
     def __str__(self):
         string = ""

@@ -2,6 +2,7 @@
 
 import math
 import time
+
 import pandas as pd
 import requests
 
@@ -10,7 +11,9 @@ url = "https://www.topuniversities.com/rankings/endpoint"
 
 # Headers extraits de votre commande cURL
 headers = {
-    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36",
+    "User-Agent": (
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36"
+    ),
     "Accept": "*/*",
     "X-Requested-With": "XMLHttpRequest",
     "Referer": "https://www.topuniversities.com/asia-university-rankings?tab=indicators&sort_by=rank&order_by=asc",
@@ -71,9 +74,7 @@ while True:
     if total_items is None and "total_scores_records" in data:
         total_items = int(data["total_scores_records"])
         total_pages = math.ceil(total_items / items_per_page)
-        print(
-            f"Total d'universités à récupérer : {total_items} ({total_pages} pages)"
-        )
+        print(f"Total d'universités à récupérer : {total_items} ({total_pages} pages)")
 
     # Extraction des données utiles
     for node in nodes:
@@ -90,9 +91,7 @@ while True:
             }
         )
 
-    print(
-        f"Page {page + 1} récupérée ({len(nodes)} universités ajoutées)..."
-    )
+    print(f"Page {page + 1} récupérée ({len(nodes)} universités ajoutées)...")
 
     page += 1
 
@@ -103,6 +102,4 @@ while True:
 df = pd.DataFrame(all_universities)
 df.to_csv("asia_university_rankings.csv", index=False, encoding="utf-8")
 
-print(
-    f"\nScraping terminé avec succès ! {len(df)} universités enregistrées dans 'asia_university_rankings.csv'."
-)
+print(f"\nScraping terminé avec succès ! {len(df)} universités enregistrées dans 'asia_university_rankings.csv'.")
