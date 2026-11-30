@@ -21,7 +21,7 @@ class SceneDelegate: RCTDefaultReactNativeFactoryDelegate, UIWindowSceneDelegate
     window = UIWindow(windowScene: windowScene)
     let launchBackground = UIColor(red: 12 / 255.0, green: 21 / 255.0, blue: 37 / 255.0, alpha: 1)
     window?.backgroundColor = launchBackground
-    
+
     #if DEBUG
     let devMenuConfiguration = RCTDevMenuConfiguration(
       devMenuEnabled: true,
@@ -30,7 +30,7 @@ class SceneDelegate: RCTDefaultReactNativeFactoryDelegate, UIWindowSceneDelegate
     )
     reactNativeFactory?.devMenuConfiguration = devMenuConfiguration
     #endif
-    
+
     reactNativeFactory?.startReactNative(
       withModuleName: "EpiMobility",
       in: window,
