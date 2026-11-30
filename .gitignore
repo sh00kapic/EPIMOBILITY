@@ -9,6 +9,13 @@ dist/
 build/
 coverage/
 
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
 # logs
 *.log
 npm-debug.log*
@@ -23,5 +30,6 @@ pnpm-debug.log*
 # TypeScript incremental build info
 *.tsbuildinfo
 
-# Docker local data (database volumes)
+# Local data and database volumes
+*.db
 pgdata/

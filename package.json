@@ -1,10 +1,12 @@
 {
   "name": "epi-mobility",
   "private": true,
+  "description": "International mobility platform (educational project: fictional partnerships)",
+  "packageManager": "pnpm@9.14.2",
   "scripts": {
-    "dev": "echo 'No root workspace yet: run this inside apps/web or apps/mobile.' && exit 1",
-    "build": "echo 'No root workspace yet: run this inside apps/web or apps/mobile.' && exit 1",
-    "lint": "echo 'No root workspace yet: run this inside apps/web or apps/mobile.' && exit 1",
-    "test": "echo 'No root workspace yet: run this inside apps/web or apps/mobile.' && exit 1"
+    "dev": "docker compose up --build",
+    "test": "uv run pytest",
+    "lint": "uvx pre-commit run --all-files",
+    "bench": "uv run python packages/engine/benchmark/run.py"
   }
 }

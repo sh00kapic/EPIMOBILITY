@@ -1,0 +1,42 @@
+# Full platform in one command: docker compose up --build (or pnpm dev)
+# Database + API today; the web service (apps/web) will be added here.
+# API at http://localhost:8000/api, OpenAPI documentation at http://localhost:8000/docs
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: epimobility
+      POSTGRES_PASSWORD_FILE: /run/secrets/database_password
+      POSTGRES_DB: epimobility
+    secrets:
+      - database_password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U epimobility"]
+      interval: 2s
+      retries: 30
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://epimobility@db:5432/epimobility
+      DATABASE_PASSWORD_FILE: /run/secrets/database_password
+      APP_ENV: ${APP_ENV:-development}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+    secrets:
+      - database_password
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+
+secrets:
+  database_password:
+    environment: POSTGRES_PASSWORD
