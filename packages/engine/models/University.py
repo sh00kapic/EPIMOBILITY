@@ -3,11 +3,11 @@ import math
 
 
 class University:
-    def __init__(self, name: str, preferences: [str]):
-        self.name = name
-        self.preferences = preferences
-        self.choice = None
-        self.rank = {s: i for i, s in enumerate(preferences)}
+    def __init__(self, name: str, preferences: list[str]):
+        self.name: str = name
+        self.preferences: list[str] = preferences
+        self.choice: str | None = None
+        self.rank: dict[str, int] = {s: i for i, s in enumerate(preferences)}
 
     def reset(self):
         self.choice = None
@@ -17,7 +17,7 @@ class University:
             return math.inf
         return self.rank[self.choice]
 
-    def get_uni_index_preferences(self, s: str) -> int:
+    def get_uni_index_preferences(self, s: str) -> float:
         return self.rank.get(s, math.inf)
 
     def prefers(self, s: str) -> bool:

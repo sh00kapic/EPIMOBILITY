@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-from engine.models.University import University
+from .University import University
 
 
 class Student:
-    def __init__(self, name: str, preferences: [str]):
-        self.name = name
-        self.preferences = preferences
-        self.choice = None
-        self.proposal_index = 0
+    def __init__(self, name: str, preferences: list[str]):
+        self.name: str = name
+        self.preferences: list[str] = preferences
+        self.choice: str | None = None
+        self.proposal_index: int = 0
 
     def engage(self, uni: University):
         accepted, evicted = uni.propose(self.name)

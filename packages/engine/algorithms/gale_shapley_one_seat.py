@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 from collections import deque
-
-from engine.models.Student import Student
-from engine.models.University import University
-
+from typing import override
+from packages.engine.models.Student import Student
+from packages.engine.models.University import University
 
 class StudentPool:
-    def __init__(self, pool: [Student]):
-        self.pool = pool
-        self.student_reject_propposal = None
+    def __init__(self, pool: list[Student]):
+        self.pool: list[Student] = pool
+        self.student_reject_propposal: str | None = None
 
     def add(self, student: Student):
         self.pool.append(student)
@@ -24,13 +23,13 @@ class StudentPool:
             if r == s.name:
                 s.unengage()
 
-    def get_target_uni(self, s: Student, uni_pool: [University]):
-        uni_name = s.preferences[s.proposal_index]
+    def get_target_uni(self, s: Student, uni_pool: list[University]):
+        uni_name: str = s.preferences[s.proposal_index]
         for u in uni_pool:
             if uni_name == u.name:
                 return u
 
-    def stable_marriage(self, uni_pool: [University], visual=False):
+    def stable_marriage(self, uni_pool: list[University]):
         cycle = 1
         unis = {u.name: u for u in uni_pool}
         students = {s.name: s for s in self.pool}
@@ -65,6 +64,7 @@ class StudentPool:
                 free.append(s)
             cycle += 1
 
+    @override
     def __str__(self):
         string = ""
         for s in self.pool:
