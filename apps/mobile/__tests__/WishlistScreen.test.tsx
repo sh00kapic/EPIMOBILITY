@@ -17,7 +17,7 @@ const ids = ['a', 'b', 'c', 'd', 'e'];
 let published = false;
 let saveStatus = 200;
 let screen: ReactTestRenderer.ReactTestRenderer;
-const onEnd = jest.fn();
+const endSession = jest.fn();
 
 function response(status: number, body?: unknown) {
   return { ok: status < 400, status, json: async () => body } as Response;
@@ -52,7 +52,7 @@ beforeEach(async () => {
   });
   await act(async () => {
     screen = ReactTestRenderer.create(
-      <StudentSession token="session" onEnd={onEnd} tab="Wishlist">
+      <StudentSession token="session" endSession={endSession} tab="Wishlist">
         <WishlistScreen />
         <ExploreScreen />
         <ProfileScreen />
@@ -122,7 +122,7 @@ test('an expired bearer session returns to login', async () => {
   await completeList();
   saveStatus = 401;
   await press('Save five wishes');
-  expect(onEnd).toHaveBeenCalled();
+  expect(endSession).toHaveBeenCalled();
 });
 
 test('sign out revokes the token and ends the session', async () => {
@@ -131,7 +131,7 @@ test('sign out revokes the token and ends the session', async () => {
     expect.stringMatching(/auth\/logout$/),
     expect.objectContaining({ method: 'POST' }),
   );
-  expect(onEnd).toHaveBeenCalled();
+  expect(endSession).toHaveBeenCalled();
 });
 
 test('switching tabs discovers publication and discards an unsaved draft', async () => {
@@ -139,7 +139,7 @@ test('switching tabs discovers publication and discards an unsaved draft', async
   published = true;
   await act(async () => {
     screen.update(
-      <StudentSession token="session" onEnd={onEnd} tab="Result">
+      <StudentSession token="session" endSession={endSession} tab="Result">
         <WishlistScreen />
       </StudentSession>,
     );
@@ -165,7 +165,7 @@ test('retrying a failed publication check keeps the draft and enables editing ag
 
   await act(async () => {
     screen.update(
-      <StudentSession token="session" onEnd={onEnd} tab="Explore">
+      <StudentSession token="session" endSession={endSession} tab="Explore">
         <WishlistScreen />
       </StudentSession>,
     );

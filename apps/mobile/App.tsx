@@ -13,8 +13,11 @@ import { Globe, PasteClipboard, CheckCircle, User } from 'iconoir-react-native';
 const Tab = createBottomTabNavigator();
 
 export default function App() {
+  // An empty token shows the login screen. After login, tab tracks the visible student screen.
   const [token, setToken] = useState('');
   const [tab, setTab] = useState('Explore');
+
+  // Return to login and reset the starting tab for the next student.
   const endSession = useCallback(() => {
     setToken('');
     setTab('Explore');
@@ -24,7 +27,7 @@ export default function App() {
       {!token ? (
         <LoginScreen onLogin={setToken} />
       ) : (
-        <StudentSession token={token} onEnd={endSession} tab={tab}>
+        <StudentSession token={token} endSession={endSession} tab={tab}>
           <NavigationContainer
             onStateChange={state => {
               if (state) setTab(state.routes[state.index].name);
