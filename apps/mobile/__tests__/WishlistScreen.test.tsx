@@ -158,3 +158,24 @@ test('a rejected save keeps the draft available for retry', async () => {
   await press('Save five wishes');
   expect(screen.root.findByProps({ children: 'Wishes saved.' })).toBeTruthy();
 });
+
+test('retrying a failed publication check keeps the draft and enables editing again', async () => {
+  await press('Remove B');
+  jest.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('Offline'));
+
+  await act(async () => {
+    screen.update(
+      <StudentSession token="session" onEnd={onEnd} tab="Explore">
+        <WishlistScreen />
+      </StudentSession>,
+    );
+  });
+
+  expect(button('Remove A').props.disabled).toBe(true);
+  await act(async () => {
+    screen.root.findByProps({ title: 'Retry' }).props.onPress();
+  });
+  expect(screen.root.findAllByProps({ title: 'Retry' })).toHaveLength(0);
+  expect(button('Remove A').props.disabled).toBe(false);
+  expect(screen.root.findAllByProps({ accessibilityLabel: 'Remove B' })).toHaveLength(0);
+});

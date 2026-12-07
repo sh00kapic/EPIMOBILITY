@@ -37,9 +37,14 @@ export function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : 'Something went wrong.';
 }
 
-export async function request<T>(path: string, token = '', method = 'GET', body?: object): Promise<T> {
+async function sendApiRequest(
+  path: string,
+  token = '',
+  method = 'GET',
+  body?: object,
+): Promise<Response> {
   const headers: Record<string, string> = {};
-  if (token) headers.Authorization = `Bearer ${token}`;
+  if (token !== '') headers.Authorization = 'Bearer ' + token;
   if (body) headers['Content-Type'] = 'application/json';
   let response;
   try {
@@ -53,14 +58,47 @@ export async function request<T>(path: string, token = '', method = 'GET', body?
     throw new Error('Cannot reach the API. Check your connection and try again.');
   }
   if (!response.ok) throw new ApiError(response.status);
-  if (response.status === 204) return undefined as T;
+  return response;
+}
+
+export async function logInWithPassword(email: string, password: string): Promise<{ token: string }> {
+  const response = await sendApiRequest('/auth/login', '', 'POST', { email, password });
   return response.json();
 }
 
-export async function getResult(token: string) {
+export async function revokeSessionToken(token: string) {
+  // FastAPI returns an empty response after signing the user out.
+  await sendApiRequest('/auth/logout', token, 'POST');
+}
+
+export async function fetchStudentProfile(token: string): Promise<StudentProfile> {
+  const response = await sendApiRequest('/me', token);
+  return response.json();
+}
+
+export async function fetchUniversities(token: string): Promise<University[]> {
+  const response = await sendApiRequest('/universities', token);
+  return response.json();
+}
+
+type WishlistResponse = { wishes: string[] };
+
+export async function fetchWishlist(token: string): Promise<WishlistResponse> {
+  const response = await sendApiRequest('/me/wishes', token);
+  return response.json();
+}
+
+export async function submitWishlist(token: string, wishes: string[]): Promise<WishlistResponse> {
+  const response = await sendApiRequest('/me/wishes', token, 'PUT', { wishes });
+  return response.json();
+}
+
+export async function fetchPublishedResult(token: string): Promise<MobilityResult | null> {
   try {
-    return await request<MobilityResult>('/me/result', token);
+    const response = await sendApiRequest('/me/result', token);
+    return await response.json();
   } catch (error) {
+    // This endpoint returns 404 until results are published.
     if (error instanceof ApiError && error.status === 404) return null;
     throw error;
   }

@@ -108,7 +108,7 @@ export default function ExploreScreen() {
   const [expanded, setExpanded] = useState(false);
   const [view, setView] = useState<'map' | 'list'>('map');
   const [query, setQuery] = useState('');
-  const { universities, choices, updateChoices, locked } = useStudent();
+  const { universities, choices, updateDraftWishes, isWishlistLocked } = useStudent();
   const search = query.trim().toLowerCase();
   const visible = universities.filter(u => (u.name + ' ' + u.continent).toLowerCase().includes(search));
   const navigation = useNavigation();
@@ -142,7 +142,7 @@ export default function ExploreScreen() {
           contentContainerStyle={{ padding: 16 }}
           renderItem={({ item }) => {
             const added = choices.includes(item.id);
-            const disabled = locked || added || choices.length >= 5;
+            const disabled = isWishlistLocked || added || choices.length >= 5;
             return (
               <View style={styles.universityRow}>
                 <Text style={styles.universityName}>{item.name}</Text>
@@ -151,8 +151,8 @@ export default function ExploreScreen() {
                   disabled={disabled}
                   accessibilityRole="button"
                   accessibilityState={{ disabled }}
-                  accessibilityLabel={`Add ${item.name}`}
-                  onPress={() => updateChoices([...choices, item.id])}
+                  accessibilityLabel={'Add ' + item.name}
+                  onPress={() => updateDraftWishes([...choices, item.id])}
                 >
                   <Text style={[styles.addWish, disabled && styles.disabled]}>
                     {added ? 'In wishlist' : choices.length >= 5 ? 'Wishlist full' : 'Add to wishlist'}

@@ -1,4 +1,4 @@
-import { errorMessage, request } from '../api';
+import { errorMessage, logInWithPassword } from '../api';
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -29,10 +29,7 @@ export default function LoginScreen({ onLogin }: { onLogin: (token: string) => v
     setError('');
     setBusy(true);
     try {
-      const session = await request<{ token: string }>('/auth/login', '', 'POST', {
-        email: email.trim(),
-        password,
-      });
+      const session = await logInWithPassword(email.trim(), password);
       onLogin(session.token);
     } catch (failure) {
       setError(errorMessage(failure));
@@ -76,7 +73,7 @@ export default function LoginScreen({ onLogin }: { onLogin: (token: string) => v
               onSubmitEditing={signIn}
               returnKeyType="go"
             />
-            {!!error && (
+            {error !== '' && (
               <Text style={styles.error} accessibilityRole="alert">
                 {error}
               </Text>

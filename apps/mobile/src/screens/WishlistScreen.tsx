@@ -18,7 +18,16 @@ const green = '#204e3d';
 export default function WishlistScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
-  const { choices, updateChoices, locked, saving, save, result, universityName } = useStudent();
+  const {
+    choices,
+    updateDraftWishes,
+    isWishlistLocked,
+    isSavingWishlist,
+    saveWishlist,
+    result,
+    universityName,
+  } = useStudent();
+  const saveButtonDisabled = isWishlistLocked || choices.length !== 5;
   const [showScore, setShowScore] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(true);
 
@@ -32,11 +41,11 @@ export default function WishlistScreen() {
 
   function moveChoice(index: number, direction: number) {
     const target = index + direction;
-    if (locked || target < 0 || target >= choices.length) return;
+    if (isWishlistLocked || target < 0 || target >= choices.length) return;
     if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     const next = [...choices];
     [next[index], next[target]] = [next[target], next[index]];
-    updateChoices(next);
+    updateDraftWishes(next);
   }
 
   return (
@@ -95,17 +104,18 @@ export default function WishlistScreen() {
           <Text style={styles.number}>{index + 1}</Text>
           <Text style={styles.choiceName}>{universityName(choice)}</Text>
           <Pressable
-            style={[styles.arrowButton, locked && styles.disabled]}
-            disabled={locked}
+            style={[styles.arrowButton, isWishlistLocked && styles.disabled]}
+            disabled={isWishlistLocked}
             accessibilityRole="button"
-            accessibilityState={{ disabled: locked }}
-            accessibilityLabel={`Remove ${universityName(choice)}`}
-            onPress={() => updateChoices(choices.filter(id => id !== choice))}
+            accessibilityState={{ disabled: isWishlistLocked }}
+            accessibilityLabel={'Remove ' + universityName(choice)}
+            onPress={() => updateDraftWishes(choices.filter(id => id !== choice))}
           >
             <Text style={styles.arrow}>×</Text>
           </Pressable>
           {([-1, 1] as const).map(direction => {
-            const disabled = locked || index + direction < 0 || index + direction >= choices.length;
+            const directionLabel = direction === -1 ? 'up' : 'down';
+            const disabled = isWishlistLocked || index + direction < 0 || index + direction >= choices.length;
             return (
               <Pressable
                 key={direction}
@@ -113,7 +123,7 @@ export default function WishlistScreen() {
                 disabled={disabled}
                 onPress={() => moveChoice(index, direction)}
                 accessibilityRole="button"
-                accessibilityLabel={`Move ${universityName(choice)} ${direction === -1 ? 'up' : 'down'}`}
+                accessibilityLabel={'Move ' + universityName(choice) + ' ' + directionLabel}
                 accessibilityState={{ disabled }}
               >
                 <Text style={styles.arrow}>{direction === -1 ? '↑' : '↓'}</Text>
@@ -122,7 +132,7 @@ export default function WishlistScreen() {
           })}
         </View>
       ))}
-      {choices.length < 5 && !locked && (
+      {choices.length < 5 && !isWishlistLocked && (
         <Pressable
           style={styles.emptyChoice}
           onPress={() => navigation.navigate('Explore')}
@@ -134,14 +144,14 @@ export default function WishlistScreen() {
       )}
       {!result && (
         <Pressable
-          style={[styles.scoreButton, (locked || choices.length !== 5) && styles.disabled]}
-          disabled={locked || choices.length !== 5}
-          onPress={save}
+          style={[styles.scoreButton, saveButtonDisabled && styles.disabled]}
+          disabled={saveButtonDisabled}
+          onPress={saveWishlist}
           accessibilityRole="button"
           accessibilityLabel="Save five wishes"
-          accessibilityState={{ disabled: locked || choices.length !== 5 }}
+          accessibilityState={{ disabled: saveButtonDisabled }}
         >
-          <Text style={styles.scoreButtonText}>{saving ? 'Saving…' : 'Save five wishes'}</Text>
+          <Text style={styles.scoreButtonText}>{isSavingWishlist ? 'Saving…' : 'Save five wishes'}</Text>
         </Pressable>
       )}
     </ScrollView>
