@@ -3,6 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { StudentProfile } from '../api';
 import { useStudent } from '../StudentSession';
 
+// Display the account fields supplied by the API and show which settings are unavailable.
 export function ProfileContent({
   profile,
   onLogout,
@@ -11,6 +12,8 @@ export function ProfileContent({
   onLogout?: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  // The profile contains an email address, so use its first letter for the avatar.
+  const avatarInitial = profile?.email.charAt(0).toUpperCase();
 
   return (
     <ScrollView
@@ -22,7 +25,7 @@ export function ProfileContent({
         <>
           <View style={[styles.card, styles.identity]}>
             <View style={styles.avatar}>
-              <Text style={styles.initials}>{profile.email.charAt(0).toUpperCase()}</Text>
+              <Text style={styles.initials}>{avatarInitial}</Text>
             </View>
             <View style={styles.identityText}>
               <Text style={styles.name}>{profile.email}</Text>
@@ -102,7 +105,9 @@ export function ProfileContent({
   );
 }
 
+// Connect the profile view to the signed-in student’s account.
 export default function ProfileScreen() {
+  // Use the shared logout action so signing out here ends the session across all tabs.
   const { profile, logout } = useStudent();
   return <ProfileContent profile={profile} onLogout={logout} />;
 }

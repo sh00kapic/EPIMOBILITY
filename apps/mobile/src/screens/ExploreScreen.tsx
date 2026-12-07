@@ -9,14 +9,15 @@ import SearchBar from '../components/SearchBar';
 import { useStudent } from '../StudentSession';
 
 // Centered on Europe, zoomed out as far as the map allows (the map clamps oversized deltas).
-const HOME_REGION = { latitude: 50, longitude: 10, latitudeDelta: 160, longitudeDelta: 360 };
+const INITIAL_MAP_REGION = { latitude: 50, longitude: 10, latitudeDelta: 160, longitudeDelta: 360 };
 
+// Let the student switch views and tell screen readers which view is selected.
 function MapListToggle({
-  value,
-  onChange,
+  selectedView,
+  onViewChange,
 }: {
-  value: 'map' | 'list';
-  onChange: (v: 'map' | 'list') => void;
+  selectedView: 'map' | 'list';
+  onViewChange: (viewOption: 'map' | 'list') => void;
 }) {
   return (
     <View
@@ -29,42 +30,43 @@ function MapListToggle({
         marginTop: 8,
       }}
     >
-      {(['map', 'list'] as const).map(v => (
+      {(['map', 'list'] as const).map(viewOption => (
         <Pressable
-          key={v}
-          onPress={() => onChange(v)}
+          key={viewOption}
+          onPress={() => onViewChange(viewOption)}
           accessibilityRole="button"
-          accessibilityLabel={v === 'map' ? 'Map' : 'List'}
-          accessibilityState={{ selected: value === v }}
+          accessibilityLabel={viewOption === 'map' ? 'Map' : 'List'}
+          accessibilityState={{ selected: selectedView === viewOption }}
           style={{
             flex: 1,
             paddingVertical: 10,
             borderRadius: 9,
             alignItems: 'center',
-            backgroundColor: value === v ? '#fff' : 'transparent',
+            backgroundColor: selectedView === viewOption ? '#fff' : 'transparent',
           }}
         >
-          <Text style={{ fontWeight: value === v ? '600' : '400' }}>{v === 'map' ? 'Map' : 'List'}</Text>
+          <Text style={{ fontWeight: selectedView === viewOption ? '600' : '400' }}>{viewOption === 'map' ? 'Map' : 'List'}</Text>
         </Pressable>
       ))}
     </View>
   );
 }
 
-function DisplayMap({
-  expanded,
-  onToggle,
+// Show the map without pins because the catalogue has no university coordinates.
+function UniversityMap({
+  isMapExpanded,
+  onToggleMapSize,
   topInset,
 }: {
-  expanded: boolean;
-  onToggle: () => void;
+  isMapExpanded: boolean;
+  onToggleMapSize: () => void;
   topInset: number;
 }) {
   return (
     <View style={{ flex: 1, alignItems: 'center' }}>
       <View
         style={
-          expanded
+          isMapExpanded
             ? { width: '100%', flex: 1 }
             : {
                 flex: 1,
@@ -76,14 +78,14 @@ function DisplayMap({
               }
         }
       >
-        <MapView style={{ flex: 1 }} initialRegion={HOME_REGION} />
+        <MapView style={{ flex: 1 }} initialRegion={INITIAL_MAP_REGION} />
         <Pressable
-          onPress={onToggle}
+          onPress={onToggleMapSize}
           accessibilityRole="button"
-          accessibilityLabel={expanded ? 'Collapse map' : 'Expand map'}
+          accessibilityLabel={isMapExpanded ? 'Collapse map' : 'Expand map'}
           style={{
             position: 'absolute',
-            top: expanded ? topInset + 8 : 8,
+            top: isMapExpanded ? topInset + 8 : 8,
             right: 8,
             width: 36,
             height: 36,
@@ -93,7 +95,7 @@ function DisplayMap({
             alignItems: 'center',
           }}
         >
-          {expanded ? (
+          {isMapExpanded ? (
             <Collapse width={20} height={20} color="#000" />
           ) : (
             <Expand width={20} height={20} color="#000" />
@@ -104,58 +106,69 @@ function DisplayMap({
   );
 }
 
+// Browse the catalogue and add university IDs to the shared wishlist draft.
 export default function ExploreScreen() {
-  const [expanded, setExpanded] = useState(false);
-  const [view, setView] = useState<'map' | 'list'>('map');
-  const [query, setQuery] = useState('');
+  // Keep the map size, selected view, and search text while the student browses.
+  const [isMapExpanded, setIsMapExpanded] = useState(false);
+  const [selectedView, setSelectedView] = useState<'map' | 'list'>('map');
+  const [searchText, setSearchText] = useState('');
   const { universities, choices, updateDraftWishes, isWishlistLocked } = useStudent();
-  const search = query.trim().toLowerCase();
-  const visible = universities.filter(u => (u.name + ' ' + u.continent).toLowerCase().includes(search));
+  // Match university names and continents regardless of letter case.
+  const normalizedSearchText = searchText.trim().toLowerCase();
+  const filteredUniversities = universities.filter(university => {
+    const searchableText = (university.name + ' ' + university.continent).toLowerCase();
+    return searchableText.includes(normalizedSearchText);
+  });
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
 
   // Hide the tab bar while the map is fullscreen.
   useEffect(() => {
-    navigation.setOptions({ tabBarStyle: { display: expanded ? 'none' : 'flex' } });
-  }, [expanded, navigation]);
+    navigation.setOptions({ tabBarStyle: { display: isMapExpanded ? 'none' : 'flex' } });
+  }, [isMapExpanded, navigation]);
 
   return (
-    <View style={{ flex: 1, paddingTop: expanded ? 0 : insets.top }}>
-      {!expanded && <SearchBar value={query} onChangeText={setQuery} />}
-      {!expanded && <MapListToggle value={view} onChange={setView} />}
-      {view === 'map' && !expanded && (
+    <View style={{ flex: 1, paddingTop: isMapExpanded ? 0 : insets.top }}>
+      {!isMapExpanded && <SearchBar value={searchText} onChangeText={setSearchText} />}
+      {!isMapExpanded && <MapListToggle selectedView={selectedView} onViewChange={setSelectedView} />}
+      {selectedView === 'map' && !isMapExpanded && (
         <Text>University locations are unavailable. Use List to explore universities.</Text>
       )}
-      {view === 'map' ? (
-        <DisplayMap
+      {selectedView === 'map' ? (
+        <UniversityMap
           topInset={insets.top}
-          expanded={expanded}
-          onToggle={() => {
+          isMapExpanded={isMapExpanded}
+          onToggleMapSize={() => {
             Keyboard.dismiss();
-            setExpanded(e => !e);
+            setIsMapExpanded(wasExpanded => !wasExpanded);
           }}
         />
       ) : (
         <FlatList
-          data={visible}
-          keyExtractor={p => p.id}
+          data={filteredUniversities}
+          keyExtractor={university => university.id}
           contentContainerStyle={{ padding: 16 }}
-          renderItem={({ item }) => {
-            const added = choices.includes(item.id);
-            const disabled = isWishlistLocked || added || choices.length >= 5;
+          renderItem={({ item: university }) => {
+            // Each university row uses the current draft to decide whether another wish can be added.
+            const isInWishlist = choices.includes(university.id);
+            const isWishlistFull = choices.length >= 5;
+            const isAddDisabled = isWishlistLocked || isInWishlist || isWishlistFull;
+            let addButtonLabel = 'Add to wishlist';
+            if (isInWishlist) addButtonLabel = 'In wishlist';
+            else if (isWishlistFull) addButtonLabel = 'Wishlist full';
             return (
               <View style={styles.universityRow}>
-                <Text style={styles.universityName}>{item.name}</Text>
-                <Text>{item.continent}</Text>
+                <Text style={styles.universityName}>{university.name}</Text>
+                <Text>{university.continent}</Text>
                 <Pressable
-                  disabled={disabled}
+                  disabled={isAddDisabled}
                   accessibilityRole="button"
-                  accessibilityState={{ disabled }}
-                  accessibilityLabel={'Add ' + item.name}
-                  onPress={() => updateDraftWishes([...choices, item.id])}
+                  accessibilityState={{ disabled: isAddDisabled }}
+                  accessibilityLabel={'Add ' + university.name}
+                  onPress={() => updateDraftWishes([...choices, university.id])}
                 >
-                  <Text style={[styles.addWish, disabled && styles.disabled]}>
-                    {added ? 'In wishlist' : choices.length >= 5 ? 'Wishlist full' : 'Add to wishlist'}
+                  <Text style={[styles.addWish, isAddDisabled && styles.disabled]}>
+                    {addButtonLabel}
                   </Text>
                 </Pressable>
               </View>

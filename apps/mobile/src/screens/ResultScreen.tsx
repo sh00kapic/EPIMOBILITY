@@ -3,6 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { MobilityResult } from '../api';
 import { useStudent } from '../StudentSession';
 
+// Show the publication state and, when available, the outcome for each ranked wish.
 export function ResultContent({
   result,
   universityName,
@@ -12,7 +13,8 @@ export function ResultContent({
 }) {
   const insets = useSafeAreaInsets();
 
-  const assigned = result?.explanation.find(item => item.status === 'assigned');
+  // The overall score card uses the score of the wish the student actually received.
+  const assignedWish = result?.explanation.find(wish => wish.status === 'assigned');
   return (
     <ScrollView
       style={styles.screen}
@@ -42,29 +44,29 @@ export function ResultContent({
             </View>
           </View>
 
-          {assigned && (
+          {assignedWish && (
             <>
               <Text style={styles.heading}>Your score</Text>
               <View style={styles.card}>
                 <Text style={styles.caption}>YOUR SCORE</Text>
-                <Text style={styles.score}>{assigned.score}</Text>
+                <Text style={styles.score}>{assignedWish.score}</Text>
                 <Text style={styles.body}>Score used for your allocation</Text>
               </View>
             </>
           )}
           <Text style={styles.heading}>Understanding your result</Text>
-          {result.explanation.map(item => (
-            <View style={styles.card} key={item.rank}>
+          {result.explanation.map(wish => (
+            <View style={styles.card} key={wish.rank}>
               <Text style={styles.cardTitle}>
-                {item.rank}. {universityName(item.university)}
+                {wish.rank}. {universityName(wish.university)}
               </Text>
               <Text style={styles.body}>
-                {item.status.replace(/_/g, ' ')} · Score {item.score}
+                {wish.status.replace(/_/g, ' ')} · Score {wish.score}
               </Text>
-              {item.cutoff != null && (
-                <Text style={styles.body}>Last accepted score: {item.cutoff}</Text>
+              {wish.cutoff != null && (
+                <Text style={styles.body}>Last accepted score: {wish.cutoff}</Text>
               )}
-              {item.failed?.map((rule, index) => (
+              {wish.failed?.map((rule, index) => (
                 <Text key={index} style={styles.body}>
                   {rule.key}: {String(rule.value)} (required {rule.op} {String(rule.threshold)})
                 </Text>
@@ -82,7 +84,9 @@ export function ResultContent({
   );
 }
 
+// Read the result shared by the student tabs so a publication check also updates this screen.
 export default function ResultScreen() {
+  // The result contains university IDs. The catalogue supplies their display names.
   const { result, universityName } = useStudent();
   return <ResultContent result={result} universityName={universityName} />;
 }

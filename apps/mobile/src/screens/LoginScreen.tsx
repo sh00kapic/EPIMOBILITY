@@ -12,29 +12,33 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+// Collect the credentials and give App the session token after a successful login.
 export default function LoginScreen({ onLogin }: { onLogin: (token: string) => void }) {
   const insets = useSafeAreaInsets();
+  // Keep the typed credentials and any validation or sign-in error on this screen.
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [loginError, setLoginError] = useState('');
 
-  const [busy, setBusy] = useState(false);
+  // Disable the button while the server is checking the credentials.
+  const [isSigningIn, setIsSigningIn] = useState(false);
 
-  async function signIn() {
-    if (busy) return;
+  // Check both fields before sending the email and password to the API.
+  async function submitLoginForm() {
+    if (isSigningIn) return;
     if (!email.trim() || !password) {
-      setError('Enter an email and password to continue.');
+      setLoginError('Enter an email and password to continue.');
       return;
     }
-    setError('');
-    setBusy(true);
+    setLoginError('');
+    setIsSigningIn(true);
     try {
-      const session = await logInWithPassword(email.trim(), password);
-      onLogin(session.token);
-    } catch (failure) {
-      setError(errorMessage(failure));
+      const loginResponse = await logInWithPassword(email.trim(), password);
+      onLogin(loginResponse.token);
+    } catch (error) {
+      setLoginError(errorMessage(error));
     } finally {
-      setBusy(false);
+      setIsSigningIn(false);
     }
   }
 
@@ -70,19 +74,19 @@ export default function LoginScreen({ onLogin }: { onLogin: (token: string) => v
               accessibilityLabel="Password"
               secureTextEntry
               autoComplete="password"
-              onSubmitEditing={signIn}
+              onSubmitEditing={submitLoginForm}
               returnKeyType="go"
             />
-            {error !== '' && (
+            {loginError !== '' && (
               <Text style={styles.error} accessibilityRole="alert">
-                {error}
+                {loginError}
               </Text>
             )}
             <Pressable
               style={styles.button}
-              disabled={busy}
-              accessibilityState={{ disabled: busy }}
-              onPress={signIn}
+              disabled={isSigningIn}
+              accessibilityState={{ disabled: isSigningIn }}
+              onPress={submitLoginForm}
               accessibilityRole="button"
               accessibilityLabel="Sign in"
             >

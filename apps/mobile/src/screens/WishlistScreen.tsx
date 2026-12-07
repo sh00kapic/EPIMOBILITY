@@ -15,9 +15,11 @@ import { useStudent } from '../StudentSession';
 
 const green = '#204e3d';
 
+// Edit the order of draft wishes and submit the list when all five places are filled.
 export default function WishlistScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
+  // Explore and Wishlist share this draft so edits on either screen appear in both.
   const {
     choices,
     updateDraftWishes,
@@ -28,24 +30,28 @@ export default function WishlistScreen() {
     universityName,
   } = useStudent();
   const saveButtonDisabled = isWishlistLocked || choices.length !== 5;
-  const [showScore, setShowScore] = useState(false);
-  const [reduceMotion, setReduceMotion] = useState(true);
+  // Score visibility is local to this screen. The phone’s reduced-motion setting controls animations.
+  const [showChoiceScores, setShowChoiceScores] = useState(false);
+  const [isReducedMotionEnabled, setIsReducedMotionEnabled] = useState(true);
 
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled()
-      .then(setReduceMotion)
+      .then(setIsReducedMotionEnabled)
       .catch(() => {});
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setIsReducedMotionEnabled);
     return () => subscription.remove();
   }, []);
 
-  function moveChoice(index: number, direction: number) {
-    const target = index + direction;
-    if (isWishlistLocked || target < 0 || target >= choices.length) return;
-    if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    const next = [...choices];
-    [next[index], next[target]] = [next[target], next[index]];
-    updateDraftWishes(next);
+  // Swap two neighboring wishes in the draft. The Save button sends the new order to the API.
+  function moveWishByOnePlace(index: number, direction: number) {
+    const destinationIndex = index + direction;
+    if (isWishlistLocked || destinationIndex < 0 || destinationIndex >= choices.length) return;
+    if (!isReducedMotionEnabled) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    // Copy the IDs before swapping so React receives a new list.
+    const reorderedWishes = [...choices];
+    reorderedWishes[index] = choices[destinationIndex];
+    reorderedWishes[destinationIndex] = choices[index];
+    updateDraftWishes(reorderedWishes);
   }
 
   return (
@@ -80,16 +86,16 @@ export default function WishlistScreen() {
             {result.explanation.length > 0 && (
               <Pressable
                 style={styles.scoreButton}
-                onPress={() => setShowScore(!showScore)}
+                onPress={() => setShowChoiceScores(!showChoiceScores)}
                 accessibilityRole="button"
-                accessibilityState={{ expanded: showScore }}
+                accessibilityState={{ expanded: showChoiceScores }}
               >
                 <Text style={styles.scoreButtonText}>
-                  {showScore ? 'Hide scores' : 'Show scores by choice'}
+                  {showChoiceScores ? 'Hide scores' : 'Show scores by choice'}
                 </Text>
               </Pressable>
             )}
-            {showScore &&
+            {showChoiceScores &&
               result.explanation.map(item => (
                 <Text key={item.rank} style={styles.detail}>
                   {universityName(item.university)}: {item.score}
@@ -99,32 +105,33 @@ export default function WishlistScreen() {
         </>
       )}
       <Text style={styles.choicesTitle}>My five choices</Text>
-      {choices.map((choice, index) => (
-        <View key={choice} style={styles.choice}>
+      {choices.map((universityId, index) => (
+        <View key={universityId} style={styles.choice}>
           <Text style={styles.number}>{index + 1}</Text>
-          <Text style={styles.choiceName}>{universityName(choice)}</Text>
+          <Text style={styles.choiceName}>{universityName(universityId)}</Text>
           <Pressable
             style={[styles.arrowButton, isWishlistLocked && styles.disabled]}
             disabled={isWishlistLocked}
             accessibilityRole="button"
             accessibilityState={{ disabled: isWishlistLocked }}
-            accessibilityLabel={'Remove ' + universityName(choice)}
-            onPress={() => updateDraftWishes(choices.filter(id => id !== choice))}
+            accessibilityLabel={'Remove ' + universityName(universityId)}
+            onPress={() => updateDraftWishes(choices.filter(id => id !== universityId))}
           >
             <Text style={styles.arrow}>×</Text>
           </Pressable>
           {([-1, 1] as const).map(direction => {
             const directionLabel = direction === -1 ? 'up' : 'down';
-            const disabled = isWishlistLocked || index + direction < 0 || index + direction >= choices.length;
+            const destinationIndex = index + direction;
+            const isMoveDisabled = isWishlistLocked || destinationIndex < 0 || destinationIndex >= choices.length;
             return (
               <Pressable
                 key={direction}
-                style={[styles.arrowButton, disabled && styles.disabled]}
-                disabled={disabled}
-                onPress={() => moveChoice(index, direction)}
+                style={[styles.arrowButton, isMoveDisabled && styles.disabled]}
+                disabled={isMoveDisabled}
+                onPress={() => moveWishByOnePlace(index, direction)}
                 accessibilityRole="button"
-                accessibilityLabel={'Move ' + universityName(choice) + ' ' + directionLabel}
-                accessibilityState={{ disabled }}
+                accessibilityLabel={'Move ' + universityName(universityId) + ' ' + directionLabel}
+                accessibilityState={{ disabled: isMoveDisabled }}
               >
                 <Text style={styles.arrow}>{direction === -1 ? '↑' : '↓'}</Text>
               </Pressable>
