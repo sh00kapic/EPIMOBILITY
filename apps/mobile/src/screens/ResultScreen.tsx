@@ -1,43 +1,76 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { exampleResult, MobilityResult } from '../data/result';
+import type { MobilityResult } from '../api';
+import { useStudent } from '../StudentSession';
 
-export function ResultContent({ result }: { result: MobilityResult | null }) {
+export function ResultContent({
+  result,
+  universityName,
+}: {
+  result: MobilityResult | null | undefined;
+  universityName: (id: string) => string;
+}) {
   const insets = useSafeAreaInsets();
 
+  const assigned = result?.explanation.find(item => item.status === 'assigned');
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: insets.top + 20 }]}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 20 }]}
+    >
       <Text style={styles.title}>Your result</Text>
-      {result ? (
+      {result === undefined ? (
+        <View style={styles.card}>
+          <Text style={styles.body}>Publication status is unavailable.</Text>
+        </View>
+      ) : result ? (
         <>
           <View style={styles.resultCard}>
-            <View style={styles.check}><Text style={styles.checkText}>✓</Text></View>
+            <View style={styles.check}>
+              <Text style={styles.checkText}>✓</Text>
+            </View>
             <View style={styles.resultText}>
               <Text style={styles.resultLabel}>RESULTS PUBLISHED</Text>
-              <Text style={styles.university}>{result.university}</Text>
-              <Text style={styles.body}>Your choice {result.choiceRank} of {result.totalChoices}</Text>
+              <Text style={styles.university}>
+                {result.university_id ? universityName(result.university_id) : 'No university assigned'}
+              </Text>
+              {result.rank !== null && (
+                <Text style={styles.body}>
+                  Your choice {result.rank} of {result.explanation.length}
+                </Text>
+              )}
             </View>
           </View>
 
-          <Text style={styles.heading}>Your score</Text>
-          <View style={styles.card}>
-            <Text style={styles.caption}>YOUR SCORE</Text>
-            <Text style={styles.score}>{result.score}</Text>
-            <Text style={styles.body}>Score used for your allocation</Text>
-          </View>
-
-          {result.comparison && (
+          {assigned && (
             <>
-              <Text style={styles.heading}>Understanding your result</Text>
+              <Text style={styles.heading}>Your score</Text>
               <View style={styles.card}>
-                <Text style={styles.cardTitle}>Why {result.comparison.university}?</Text>
-                <Text style={styles.body}>
-                  {result.comparison.university} had {result.comparison.places} places. Your score was {result.score} and the last accepted score was {result.comparison.lastAcceptedScore}.
-                </Text>
-                <Text style={styles.body}>{result.comparison.note}</Text>
+                <Text style={styles.caption}>YOUR SCORE</Text>
+                <Text style={styles.score}>{assigned.score}</Text>
+                <Text style={styles.body}>Score used for your allocation</Text>
               </View>
             </>
           )}
+          <Text style={styles.heading}>Understanding your result</Text>
+          {result.explanation.map(item => (
+            <View style={styles.card} key={item.rank}>
+              <Text style={styles.cardTitle}>
+                {item.rank}. {universityName(item.university)}
+              </Text>
+              <Text style={styles.body}>
+                {item.status.replace(/_/g, ' ')} · Score {item.score}
+              </Text>
+              {item.cutoff != null && (
+                <Text style={styles.body}>Last accepted score: {item.cutoff}</Text>
+              )}
+              {item.failed?.map((rule, index) => (
+                <Text key={index} style={styles.body}>
+                  {rule.key}: {String(rule.value)} (required {rule.op} {String(rule.threshold)})
+                </Text>
+              ))}
+            </View>
+          ))}
         </>
       ) : (
         <View style={styles.card}>
@@ -50,7 +83,8 @@ export function ResultContent({ result }: { result: MobilityResult | null }) {
 }
 
 export default function ResultScreen() {
-  return <ResultContent result={exampleResult} />;
+  const { result, universityName } = useStudent();
+  return <ResultContent result={result} universityName={universityName} />;
 }
 
 const styles = StyleSheet.create({

@@ -1,40 +1,97 @@
+import { errorMessage, request } from '../api';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-export default function LoginScreen({ onLogin }: { onLogin: () => void }) {
+export default function LoginScreen({ onLogin }: { onLogin: (token: string) => void }) {
   const insets = useSafeAreaInsets();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
 
-  function signIn() {
+  const [busy, setBusy] = useState(false);
+
+  async function signIn() {
+    if (busy) return;
     if (!email.trim() || !password) {
       setError('Enter an email and password to continue.');
       return;
     }
     setError('');
-    onLogin();
+    setBusy(true);
+    try {
+      const session = await request<{ token: string }>('/auth/login', '', 'POST', {
+        email: email.trim(),
+        password,
+      });
+      onLogin(session.token);
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingTop: insets.top + 20 }]}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 20 }]}
+      >
         <Text style={styles.title}>Profile</Text>
         <View style={styles.formContainer}>
-        <View style={styles.card}>
-          <Text style={styles.heading}>Welcome back</Text>
-          <Text style={styles.description}>Sign in to view your profile.</Text>
-          <Text style={styles.notice}>Demo login: enter any email and password to view the example profile. Your details are not sent or saved.</Text>
-          <Text style={styles.label}>Email</Text>
-          <TextInput style={styles.input} value={email} onChangeText={setEmail} accessibilityLabel="Email" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" placeholder="you@example.com" placeholderTextColor="#69717b" />
-          <Text style={styles.label}>Password</Text>
-          <TextInput style={styles.input} value={password} onChangeText={setPassword} accessibilityLabel="Password" secureTextEntry autoComplete="password" onSubmitEditing={signIn} returnKeyType="go" />
-          {!!error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
-          <Pressable style={styles.button} onPress={signIn} accessibilityRole="button" accessibilityLabel="Sign in">
-            <Text style={styles.buttonText}>Sign in</Text>
-          </Pressable>
-        </View>
+          <View style={styles.card}>
+            <Text style={styles.heading}>Welcome back</Text>
+            <Text style={styles.description}>Sign in to view your profile.</Text>
+            <Text style={styles.label}>Email</Text>
+            <TextInput
+              style={styles.input}
+              value={email}
+              onChangeText={setEmail}
+              accessibilityLabel="Email"
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="email-address"
+              autoComplete="email"
+              placeholder="you@example.com"
+              placeholderTextColor="#69717b"
+            />
+            <Text style={styles.label}>Password</Text>
+            <TextInput
+              style={styles.input}
+              value={password}
+              onChangeText={setPassword}
+              accessibilityLabel="Password"
+              secureTextEntry
+              autoComplete="password"
+              onSubmitEditing={signIn}
+              returnKeyType="go"
+            />
+            {!!error && (
+              <Text style={styles.error} accessibilityRole="alert">
+                {error}
+              </Text>
+            )}
+            <Pressable
+              style={styles.button}
+              disabled={busy}
+              accessibilityState={{ disabled: busy }}
+              onPress={signIn}
+              accessibilityRole="button"
+              accessibilityLabel="Sign in"
+            >
+              <Text style={styles.buttonText}>Sign in</Text>
+            </Pressable>
+          </View>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

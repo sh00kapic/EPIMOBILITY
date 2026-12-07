@@ -1,73 +1,149 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, LayoutAnimation, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  LayoutAnimation,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-const initialChoices = ['ETH Zurich', 'University of Toronto', 'KAIST', 'University of Melbourne'];
+import { useStudent } from '../StudentSession';
+
 const green = '#204e3d';
 
 export default function WishlistScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
-  const [choices, setChoices] = useState(initialChoices);
+  const { choices, updateChoices, locked, saving, save, result, universityName } = useStudent();
   const [showScore, setShowScore] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(true);
 
   useEffect(() => {
-    AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then(setReduceMotion)
+      .catch(() => {});
     const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
     return () => subscription.remove();
   }, []);
 
   function moveChoice(index: number, direction: number) {
+    const target = index + direction;
+    if (locked || target < 0 || target >= choices.length) return;
     if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setChoices(current => {
-      const next = [...current];
-      const target = index + direction;
-      if (target < 0 || target >= next.length) return current;
-      [next[index], next[target]] = [next[target], next[index]];
-      return next;
-    });
+    const next = [...choices];
+    [next[index], next[target]] = [next[target], next[index]];
+    updateChoices(next);
   }
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: insets.top + 20 }]}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 20 }]}
+    >
       <Text style={styles.title}>Wishlist and Results</Text>
-      <View style={styles.resultCard}>
-        <Text style={styles.check} accessibilityLabel="Published">✓</Text>
-        <View style={styles.resultText}>
-          <Text style={styles.resultLabel}>RESULTS PUBLISHED</Text>
-          <Text style={styles.university}>University of Toronto</Text>
-          <Text style={styles.body}>Your choice 2 of 5</Text>
-        </View>
-      </View>
-      <View style={styles.explanation}>
-        <Text style={styles.sectionTitle}>Why choice 2, and not choice 1?</Text>
-        <Text style={styles.body}>ETH Zurich had 6 places. Your score was 79.5 and the last accepted score was 84.2. Your English is also under its 7.0 minimum.</Text>
-        <Pressable style={styles.scoreButton} onPress={() => setShowScore(!showScore)} accessibilityRole="button" accessibilityState={{ expanded: showScore }}>
-          <Text style={styles.scoreButtonText}>{showScore ? 'Hide score details' : 'Show how my score is built'}</Text>
-        </Pressable>
-        {showScore && <Text style={styles.detail}>Score breakdown is not available for this example.</Text>}
-      </View>
+      {result && (
+        <>
+          <View style={styles.resultCard}>
+            <Text style={styles.check} accessibilityLabel="Published">
+              ✓
+            </Text>
+            <View style={styles.resultText}>
+              <Text style={styles.resultLabel}>RESULTS PUBLISHED</Text>
+              <Text style={styles.university}>
+                {result.university_id ? universityName(result.university_id) : 'No university assigned'}
+              </Text>
+              {result.rank !== null && (
+                <Text style={styles.body}>
+                  Your choice {result.rank} of {result.explanation.length}
+                </Text>
+              )}
+            </View>
+          </View>
+          <View style={styles.explanation}>
+            <Text style={styles.sectionTitle}>Understanding your result</Text>
+            <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Result')}>
+              <Text style={styles.scoreButtonText}>View result details</Text>
+            </Pressable>
+            {result.explanation.length > 0 && (
+              <Pressable
+                style={styles.scoreButton}
+                onPress={() => setShowScore(!showScore)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showScore }}
+              >
+                <Text style={styles.scoreButtonText}>
+                  {showScore ? 'Hide scores' : 'Show scores by choice'}
+                </Text>
+              </Pressable>
+            )}
+            {showScore &&
+              result.explanation.map(item => (
+                <Text key={item.rank} style={styles.detail}>
+                  {universityName(item.university)}: {item.score}
+                </Text>
+              ))}
+          </View>
+        </>
+      )}
       <Text style={styles.choicesTitle}>My five choices</Text>
       {choices.map((choice, index) => (
         <View key={choice} style={styles.choice}>
           <Text style={styles.number}>{index + 1}</Text>
-          <Text style={styles.choiceName}>{choice}</Text>
+          <Text style={styles.choiceName}>{universityName(choice)}</Text>
+          <Pressable
+            style={[styles.arrowButton, locked && styles.disabled]}
+            disabled={locked}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: locked }}
+            accessibilityLabel={`Remove ${universityName(choice)}`}
+            onPress={() => updateChoices(choices.filter(id => id !== choice))}
+          >
+            <Text style={styles.arrow}>×</Text>
+          </Pressable>
           {([-1, 1] as const).map(direction => {
-            const disabled = index + direction < 0 || index + direction >= choices.length;
+            const disabled = locked || index + direction < 0 || index + direction >= choices.length;
             return (
-              <Pressable key={direction} style={[styles.arrowButton, disabled && styles.disabled]} disabled={disabled} onPress={() => moveChoice(index, direction)} accessibilityRole="button" accessibilityLabel={`Move ${choice} ${direction === -1 ? 'up' : 'down'}`} accessibilityState={{ disabled }}>
+              <Pressable
+                key={direction}
+                style={[styles.arrowButton, disabled && styles.disabled]}
+                disabled={disabled}
+                onPress={() => moveChoice(index, direction)}
+                accessibilityRole="button"
+                accessibilityLabel={`Move ${universityName(choice)} ${direction === -1 ? 'up' : 'down'}`}
+                accessibilityState={{ disabled }}
+              >
                 <Text style={styles.arrow}>{direction === -1 ? '↑' : '↓'}</Text>
               </Pressable>
             );
           })}
         </View>
       ))}
-      <Pressable style={styles.emptyChoice} onPress={() => navigation.navigate('Explore')} accessibilityRole="button">
-        <Text style={styles.emptyNumber}>5</Text>
-        <Text style={styles.emptyText}>Choice 5 is empty: explore</Text>
-      </Pressable>
+      {choices.length < 5 && !locked && (
+        <Pressable
+          style={styles.emptyChoice}
+          onPress={() => navigation.navigate('Explore')}
+          accessibilityRole="button"
+        >
+          <Text style={styles.emptyNumber}>{choices.length + 1}</Text>
+          <Text style={styles.emptyText}>Choice {choices.length + 1} is empty: explore</Text>
+        </Pressable>
+      )}
+      {!result && (
+        <Pressable
+          style={[styles.scoreButton, (locked || choices.length !== 5) && styles.disabled]}
+          disabled={locked || choices.length !== 5}
+          onPress={save}
+          accessibilityRole="button"
+          accessibilityLabel="Save five wishes"
+          accessibilityState={{ disabled: locked || choices.length !== 5 }}
+        >
+          <Text style={styles.scoreButtonText}>{saving ? 'Saving…' : 'Save five wishes'}</Text>
+        </Pressable>
+      )}
     </ScrollView>
   );
 }

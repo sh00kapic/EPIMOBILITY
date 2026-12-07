@@ -95,3 +95,10 @@ To learn more about React Native, take a look at the following resources:
 - [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
 - [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
 - [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+
+## Mobile API connection
+
+Start the FastAPI backend on port 8000. The mobile app uses localhost on the
+iOS simulator and 10.0.2.2 on the Android emulator. For a physical device,
+set API_URL in src/api.ts to the reachable HTTPS API address ending in /api.
+The student session token is held in memory until sign-out or app restart.

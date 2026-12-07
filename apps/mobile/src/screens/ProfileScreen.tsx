@@ -1,69 +1,110 @@
-import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { exampleProfile, StudentProfile } from '../data/profile';
-import LoginScreen from './LoginScreen';
+import type { StudentProfile } from '../api';
+import { useStudent } from '../StudentSession';
 
-export function ProfileContent({ profile, onLogout }: { profile: StudentProfile | null; onLogout?: () => void }) {
+export function ProfileContent({
+  profile,
+  onLogout,
+}: {
+  profile: StudentProfile | null;
+  onLogout?: () => void;
+}) {
   const insets = useSafeAreaInsets();
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: insets.top + 20 }]}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 20 }]}
+    >
       <Text style={styles.title}>Profile</Text>
       {profile ? (
         <>
           <View style={[styles.card, styles.identity]}>
-            <View style={styles.avatar}><Text style={styles.initials}>{profile.initials}</Text></View>
+            <View style={styles.avatar}>
+              <Text style={styles.initials}>{profile.email.charAt(0).toUpperCase()}</Text>
+            </View>
             <View style={styles.identityText}>
-              <Text style={styles.name}>{profile.name}</Text>
-              <Text style={styles.secondary}>{profile.email}</Text>
-              <Text style={styles.secondary}>{profile.year} · {profile.role}</Text>
+              <Text style={styles.name}>{profile.email}</Text>
+              {profile.student_id && <Text style={styles.secondary}>{profile.student_id}</Text>}
+              <Text style={styles.secondary}>{profile.role}</Text>
             </View>
           </View>
 
           <View style={styles.card}>
             <Text style={styles.heading}>Academic profile</Text>
-            <Text style={styles.secondary}>These values are used to compute your score. They are set by the school, so you cannot change them here.</Text>
-            {profile.academic.map(item => (
-              <View key={item.label} style={styles.row}>
-                <Text style={styles.label}>{item.label}</Text><Text style={styles.value}>{item.value}</Text>
-              </View>
-            ))}
+            <Text style={styles.secondary}>Academic details are unavailable.</Text>
             <Text style={styles.secondary}>Something wrong? Contact your international office.</Text>
           </View>
         </>
       ) : (
-        <View style={styles.card}><Text style={styles.secondary}>Your profile is not available yet.</Text></View>
+        <View style={styles.card}>
+          <Text style={styles.secondary}>Your profile is not available yet.</Text>
+        </View>
       )}
 
       <View style={styles.card}>
         <Text style={styles.heading}>Settings</Text>
-        <Text style={styles.secondary}>Settings will be available when your account is connected.</Text>
-        <View style={styles.row}><View style={styles.rowText}><Text style={styles.strong}>Result notification</Text><Text style={styles.secondary}>When results are published</Text></View><Text style={styles.unavailable}>Unavailable</Text></View>
-        <View style={styles.row}><View style={styles.rowText}><Text style={styles.strong}>Wishlist reminder</Text><Text style={styles.secondary}>3 days before the deadline</Text></View><Text style={styles.unavailable}>Unavailable</Text></View>
-        <View style={styles.row}><Text style={styles.strong}>Language</Text><Text style={styles.value}>English</Text></View>
-        <View style={styles.row}><View style={styles.rowText}><Text style={styles.strong}>Text size</Text><Text style={styles.secondary}>Follows your phone settings</Text></View><Text style={styles.value}>Auto</Text></View>
+        <Text style={styles.secondary}>Settings are unavailable.</Text>
+        <View style={styles.row}>
+          <View style={styles.rowText}>
+            <Text style={styles.strong}>Result notification</Text>
+            <Text style={styles.secondary}>When results are published</Text>
+          </View>
+          <Text style={styles.unavailable}>Unavailable</Text>
+        </View>
+        <View style={styles.row}>
+          <View style={styles.rowText}>
+            <Text style={styles.strong}>Wishlist reminder</Text>
+            <Text style={styles.secondary}>3 days before the deadline</Text>
+          </View>
+          <Text style={styles.unavailable}>Unavailable</Text>
+        </View>
+        <View style={styles.row}>
+          <Text style={styles.strong}>Language</Text>
+          <Text style={styles.value}>English</Text>
+        </View>
+        <View style={styles.row}>
+          <View style={styles.rowText}>
+            <Text style={styles.strong}>Text size</Text>
+            <Text style={styles.secondary}>Follows your phone settings</Text>
+          </View>
+          <Text style={styles.value}>Auto</Text>
+        </View>
       </View>
 
       <View style={styles.card}>
         <Text style={styles.heading}>Account and data</Text>
-        <Text style={styles.secondary}>Account actions will be available when your account is connected.</Text>
+        <Text style={styles.secondary}>Account actions are unavailable.</Text>
         {['Change password', 'Download my data', 'Delete my account'].map(label => (
-          <View key={label} style={styles.disabledButton} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: true }}>
+          <View
+            key={label}
+            style={styles.disabledButton}
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            accessibilityState={{ disabled: true }}
+          >
             <Text style={styles.disabledButtonText}>{label}</Text>
           </View>
         ))}
-        {onLogout && <Pressable style={styles.signOut} onPress={onLogout} accessibilityRole="button" accessibilityLabel="Sign out"><Text style={styles.signOutText}>Sign out</Text></Pressable>}
+        {onLogout && (
+          <Pressable
+            style={styles.signOut}
+            onPress={onLogout}
+            accessibilityRole="button"
+            accessibilityLabel="Sign out"
+          >
+            <Text style={styles.signOutText}>Sign out</Text>
+          </Pressable>
+        )}
       </View>
     </ScrollView>
   );
 }
 
 export default function ProfileScreen() {
-  const [signedIn, setSignedIn] = useState(false);
-  return signedIn
-    ? <ProfileContent profile={exampleProfile} onLogout={() => setSignedIn(false)} />
-    : <LoginScreen onLogin={() => setSignedIn(true)} />;
+  const { profile, logout } = useStudent();
+  return <ProfileContent profile={profile} onLogout={logout} />;
 }
 
 const styles = StyleSheet.create({
