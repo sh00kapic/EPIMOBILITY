@@ -1,8 +1,10 @@
 """Migrations: the schema a deployed database gets is the schema of the models, and it evolves without a reset."""
 
+from alembic import command
 from alembic.autogenerate import compare_metadata
+from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import create_engine, inspect, text
 
 from app import db
 from app.main import migrate
@@ -37,9 +39,17 @@ def test_migrations_keep_the_rules_the_database_enforces(tmp_path):
 
 
 def test_a_database_created_before_migrations_is_adopted(tmp_path):
-    """Local databases created by `create_all` (before migrations) start as they are, without losing their data."""
+    """Local databases created by `create_all` before migrations existed have the 0001 schema and no version table.
+    They start as they are, keep their data, and get the later migrations."""
     engine = _engine(tmp_path)
-    db.Base.metadata.create_all(engine)
+    config = Config()
+    config.set_main_option("script_location", "app:migrations")
+    with engine.begin() as connection:  # such a database: the 0001 schema, without the version table
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0001")
+        connection.execute(text("DROP TABLE alembic_version"))
+        connection.execute(text("INSERT INTO rule_configs VALUES ('kept', 'kept', '{}', '2026-12-01 00:00:00')"))
     migrate(engine)
     with engine.connect() as connection:
-        assert MigrationContext.configure(connection).get_current_revision() is not None
+        assert compare_metadata(MigrationContext.configure(connection), db.Base.metadata) == []
+        assert connection.execute(text("SELECT name FROM rule_configs")).scalar() == "kept"
