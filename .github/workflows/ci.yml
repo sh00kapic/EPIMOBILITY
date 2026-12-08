@@ -1,11 +1,13 @@
 name: CI
 
 # Every PR: conventions, lint, tests, build. All of these checks are required on main (CONTRIBUTING.md).
+# On main, once they pass, the last job deploys to production (docs/technical/operations.md).
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
   push:
     branches: [main]
+  workflow_dispatch: # run by hand on main to deploy again (Actions → CI → Run workflow)
 
 permissions:
   contents: read
@@ -103,3 +105,53 @@ jobs:
         with:
           name: benchmark-results
           path: benchmark-results.md
+
+  deploy:
+    name: Deploy to production
+    # Only on main, after every check above. Never on a pull request: the deploy secrets never meet unmerged code.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [lint, licenses, secrets, test, e2e, bench]
+    runs-on: ubuntu-latest
+    concurrency: production # one deployment at a time
+    env:
+      TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # The web app is built before the deploy key is written, and without install scripts: an npm package can never
+      # read the key. It is static files, served by nginx from /var/www/epimobility.
+      - if: hashFiles('apps/web/package.json') != ''
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build the web app
+        if: hashFiles('apps/web/package.json') != ''
+        working-directory: apps/web
+        run: npm ci --ignore-scripts && npm run build
+
+      - name: Load the deploy key
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+
+      - name: Copy the code to the server
+        run: rsync -az --delete --exclude .git --exclude node_modules ./ "$TARGET:epimobility/"
+
+      # Migrations run when the API starts. --wait fails the job if the API does not become healthy.
+      - name: Build and start PostgreSQL and the API
+        run: >-
+          ssh "$TARGET" 'cd epimobility &&
+          docker compose -f deploy/docker-compose.yml --env-file ~/epimobility.env up --detach --build --wait &&
+          docker image prune --force'
+
+      - name: Check the API answers
+        run: ssh "$TARGET" 'curl --fail --silent --show-error http://127.0.0.1:8000/api/health'
+
+      - name: Publish the web app
+        if: hashFiles('apps/web/package.json') != ''
+        run: rsync -az --delete apps/web/dist/ "$TARGET:/var/www/epimobility/"

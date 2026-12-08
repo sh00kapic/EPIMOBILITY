@@ -1,6 +1,6 @@
 # Production on the server: PostgreSQL and the API, behind the nginx of the server (docs/technical/operations.md).
-# Started by .github/workflows/deploy.yml with the server's env file (~/epimobility.env), never with secrets from the
-# repository. For local development, use the docker-compose.yml at the root.
+# Started by the deploy job of .github/workflows/ci.yml with the server's env file (~/epimobility.env), never with
+# secrets from the repository. For local development, use the docker-compose.yml at the root.
 name: epimobility
 
 services:

@@ -14,23 +14,26 @@ Internet ──HTTPS──▶ nginx on the server (<subdomain>.duckdns.org, Let'
 | Part | Defined in | Maintained by |
 |---|---|---|
 | DNS (DuckDNS), firewall, nginx and its certificate | `deploy/nginx/`, set up by hand once | the owner of the server |
-| PostgreSQL and the API | `deploy/docker-compose.yml` | the Deploy workflow, on every merge |
-| Web app | `apps/web`, built by the Deploy workflow | the Deploy workflow, on every merge |
+| PostgreSQL and the API | `deploy/docker-compose.yml` | the `deploy` job of CI, on every merge |
+| Web app | `apps/web`, built by the `deploy` job | the `deploy` job of CI, on every merge |
 
 The API port is bound to `127.0.0.1`: only nginx can reach it. The database has no published port at all.
 
 ## Deployment
 
-Every push to `main` runs CI; when CI passes, the Deploy workflow (`.github/workflows/deploy.yml`):
+Every push to `main` runs CI (`.github/workflows/ci.yml`). When every check passes, its last job, `deploy`:
 
-1. copies the code to `~/epimobility` on the server (`rsync`);
-2. builds the API image on the server and restarts PostgreSQL and the API (`docker compose up --build --wait`). The API
+1. builds the web app, before the deploy key is written to the runner, and without npm install scripts;
+2. copies the code to `~/epimobility` on the server (`rsync`);
+3. builds the API image on the server and restarts PostgreSQL and the API (`docker compose up --build --wait`). The API
    applies the database migrations when it starts, and loads the demo data if the database is empty;
-3. checks that `http://127.0.0.1:8000/api/health` answers on the server;
-4. builds the web app and copies it to `/var/www/epimobility`.
+4. checks that `http://127.0.0.1:8000/api/health` answers on the server;
+5. copies the web app to `/var/www/epimobility`.
+
+The job never runs on a pull request: the deploy secrets never meet code that is not merged.
 
 A deployment restarts the API: a few seconds without service. To deploy again by hand (after changing the env file,
-for instance): **Actions → Deploy → Run workflow**.
+for instance): **Actions → CI → Run workflow** on `main`. CI runs again, then deploys.
 
 **Rollback**: revert the faulty change on `main` through a pull request; the deployment follows. The database is not
 rolled back: migrations only go forward, so a migration that drops data needs a backup first.
@@ -91,7 +94,7 @@ printf 'POSTGRES_PASSWORD=%s\nDEMO_PASSWORD=%s\n' "$(openssl rand -hex 24)" '<pa
 
 ### 4. Secrets of the pipeline (owner of the GitHub repository)
 
-A key used only by the Deploy workflow:
+A key used only by the `deploy` job:
 
 ```bash
 ssh-keygen -t ed25519 -f epimobility-deploy -N "" -C "epimobility deploy"
