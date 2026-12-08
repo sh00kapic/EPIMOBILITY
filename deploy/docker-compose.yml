@@ -1,0 +1,40 @@
+# Production on the server: PostgreSQL and the API, behind the nginx of the server (docs/technical/operations.md).
+# Started by .github/workflows/deploy.yml with the server's env file (~/epimobility.env), never with secrets from the
+# repository. For local development, use the docker-compose.yml at the root.
+name: epimobility
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: epimobility
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing from the server env file}
+      POSTGRES_DB: epimobility
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U epimobility"]
+      interval: 2s
+      retries: 30
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://epimobility:${POSTGRES_PASSWORD}@db:5432/epimobility
+      APP_ENV: production # Secure cookies and HSTS: nginx must serve HTTPS
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?missing from the server env file}
+      # Only nginx can reach the API (port bound to 127.0.0.1), so the API believes its X-Forwarded-For. nginx must
+      # replace that header with the client address, not append to it: otherwise the login limit can be bypassed.
+      FORWARDED_ALLOW_IPS: "*"
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
