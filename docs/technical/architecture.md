@@ -200,6 +200,8 @@ Size of a 1,000 × 100 snapshot: ≈ 180 KB of JSON (measured). One hundred runs
 
 ## 7. REST API
 
+> This section is the target design. What the API does today, with real examples: [api.md](api.md).
+
 Conventions: JSON, `snake_case`, `application/problem+json` errors (RFC 9457) with `errors[]` tied to fields, ISO 8601 UTC dates, OpenAPI on `/docs` and `/openapi.json`. Pagination `?limit=&offset=` on admin lists only.
 
 | Method and path | Role | Behavior |
