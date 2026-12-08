@@ -10,4 +10,4 @@ ENGINE_VERSION is stored in each run: a replay with `identical: false` after an 
 field.
 """
 
-ENGINE_VERSION = "1.0.0"
+ENGINE_VERSION = "1.0.1"

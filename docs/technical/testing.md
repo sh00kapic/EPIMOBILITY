@@ -1,14 +1,14 @@
 # Backend testing strategy
 
-One command runs everything: `pnpm test` (or `uv run pytest`), 39 tests, ≈ 15 s, with no Docker or database to install.
+One command runs everything: `pnpm test` (or `uv run pytest`), 43 tests, ≈ 15 s, with no Docker or database to install.
 
 The tests follow a pyramid: many fast, precise tests at the bottom, a single slow, broad scenario at the top.
 Each level covers what the level below **cannot see**, without repeating what it already proves.
 
 | Level | File | Count | Duration | What it proves |
 |---|---|---:|---:|---|
-| Unit | `packages/engine/tests`, `packages/generator/tests` | 23 | < 1 s | Rules engine, Gale-Shapley and Boston, stability check, generator reproducibility, golden hashes |
-| Functional | `apps/api/tests/functional` | 15 | ≈ 3 s | Every business and security rule exposed by the API |
+| Unit | `packages/engine/tests`, `packages/generator/tests` | 26 | < 1 s | Rules engine, Gale-Shapley and Boston, stability check, generator reproducibility, golden hashes |
+| Functional | `apps/api/tests/functional` | 16 | ≈ 3 s | Every business and security rule exposed by the API |
 | End-to-end | `apps/api/tests/e2e` | 1 scenario | ≈ 5 s (≈ 1 min in CI with the Docker build) | The running platform, driven over HTTP the way the web and mobile clients will do it |
 | Performance | `packages/engine/benchmark/run.py` | 68 checks | ≈ 6 s | Computation time per algorithm, from 1,000 to 50,000 students, and quantified comparison |
 | Conventions | `.pre-commit-config.yaml` | – | – | Commit messages, lint, format, secrets |
@@ -19,8 +19,9 @@ Each level covers what the level below **cannot see**, without repeating what it
 automatic stability check) and the generator's reproducibility. `packages/engine` is a pure module (no I/O),
 so it can be tested without a database or server, in milliseconds: a regression is pinpointed to the exact function.
 
-**What is covered.** Configuration validation (all errors at once, typos rejected),
-eliminatory thresholds, bonuses, adding a criterion without code, total tie-break, per-university weights;
+**What is covered.** Configuration validation (all errors at once, typos rejected, malformed JSON and constants
+that cannot be compared reported instead of crashing), eliminatory thresholds, bonuses, CEFR levels in letters
+(alone or in a list), adding a criterion without code, total tie-break, per-university weights;
 Gale-Shapley stable on the six scenarios, Boston unstable and detected as such, blocking pairs on a hand-built
 instance; replay insensitive to input order; fairness of the English scale; reproducible
 generator.
@@ -44,8 +45,8 @@ is pure and the database is a real SQL database, so the real behavior is what ge
   `SameSite=Lax` cookie; token revoked at logout; security headers.
 - Wishes: exactly 5, distinct, existing; order preserved; a student can only touch their own; closed after
   publication.
-- Rules: invalid configuration rejected with all its errors; versions identified by their content (renaming
-  does not create a version).
+- Rules: invalid configuration rejected with all its errors; malformed configuration rejected too and never
+  stored; versions identified by their content (renaming does not create a version).
 - Runs: result invisible before publication; Boston not publishable; per-wish explanation consistent with
   the assignment; identical replay even after the database is modified; what-if comparison.
 - Database → engine contract: what the engine reads from the database is, bit for bit, what the generator produced.
