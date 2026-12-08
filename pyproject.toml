@@ -6,6 +6,7 @@ description = "API and matching engine of the international mobility platform (e
 license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
+    "alembic",
     "argon2-cffi",
     "fastapi",
     "psycopg[binary]",
