@@ -21,6 +21,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions: [sem
 
 ### Fixed
 
+- API: after the database closed its connections (Neon does it when it suspends an idle database), the next request
+  answered 500. Each pooled connection is now checked before use and replaced if the server closed it.
 - Rule configurations: a malformed configuration (wrong shape or type, constant that cannot be compared,
   non-finite number) is rejected with a 422 listing every error and is never stored. It used to end in a 500, at
   creation or at every run on the stored configuration.

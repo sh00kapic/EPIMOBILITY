@@ -8,7 +8,14 @@ from sqlalchemy import JSON, CheckConstraint, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///./epimobility.db")
-engine = create_engine(DATABASE_URL)
+
+
+def make_engine(url: str):
+    # pool_pre_ping: a pooled connection closed by the server (Neon suspends an idle database) is replaced before use
+    return create_engine(url, pool_pre_ping=True)
+
+
+engine = make_engine(DATABASE_URL)
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
 
 
