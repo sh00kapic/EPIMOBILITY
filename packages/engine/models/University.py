@@ -24,7 +24,7 @@ class University:
     def get_uni_choice_index_preferences_multi(self) -> float:
         if self.choices == []:
             return math.inf
-        return self.get_lowest_rank_preferences()
+        return self.get_lowest_rank_student()
 
     def get_lowest_rank_preferences(self) -> float:
         return max(self.rank.values())
@@ -45,11 +45,11 @@ class University:
         choice = self.get_uni_choice_index_preferences()
         pretendant = self.get_uni_index_preferences(s)
         return pretendant < choice
-
+    
     def prefers_multi(self, s: str) -> bool:
-        choice = self.get_uni_choice_index_preferences_multi()
-        pretendant = self.get_uni_index_preferences(s)
-        return pretendant < choice
+        if len(self.choices) < self.capacity:
+            return s in self.rank
+        return self.get_uni_index_preferences(s) < self.get_lowest_rank_student()
 
     def propose(self, student: str) -> tuple[bool, str | None]:
         if not self.prefers(student):
@@ -61,7 +61,6 @@ class University:
     def remove_lowest_student(self) -> str:
         lowest = int(self.get_lowest_rank_student())
         evicted: str = self.preferences[lowest]
-        print(evicted)
         self.choices.remove(evicted)
         return evicted
 
@@ -70,7 +69,7 @@ class University:
             return False, None
         if len(self.choices) < self.capacity:
             self.choices.append(student)
-            return False, None
+            return True , None
         evicted = self.remove_lowest_student()
         self.choices.append(student)
         return True, evicted
