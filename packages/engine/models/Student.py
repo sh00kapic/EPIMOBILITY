@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 from .University import University
 
-
 class Student:
     def __init__(self, name: str, preferences: list[str]):
         self.name: str = name
@@ -11,6 +10,13 @@ class Student:
 
     def engage(self, uni: University):
         accepted, evicted = uni.propose(self.name)
+        if accepted:
+            self.choice = uni.name
+            return evicted
+        self.proposal_index += 1
+
+    def engage_multi(self, uni: University):
+        accepted, evicted = uni.propose_multi(self.name)
         if accepted:
             self.choice = uni.name
             return evicted

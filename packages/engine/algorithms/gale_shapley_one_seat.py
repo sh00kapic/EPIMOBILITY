@@ -64,6 +64,43 @@ class StudentPool:
                 free.append(s)
             cycle += 1
 
+    def stable_marriage_multi(self, uni_pool: list[University]):
+        cycle = 1
+        students = {s.name: s for s in self.pool}
+        unis = {u.name: u for u in uni_pool}
+
+        for s in self.pool:
+            s.reset()
+        for u in uni_pool:
+            u.reset_multi()
+        free = deque(self.pool)
+        while free:
+            s = free.popleft()
+            if not s.has_proposal_left():
+                cycle += 1
+                continue
+            target_name = s.current_target()
+            uni = unis.get(target_name)
+
+            # In case there is no university in the pool
+            if uni is None:
+                s.proposal_index += 1
+                free.append(s)
+                cycle += 1
+                continue
+            evicted = s.engage_multi(uni)
+            
+            if s.is_engaged():
+                if evicted is not None:
+                    other = students[evicted]
+                    other.unengage()
+                    free.append(other)
+            else:
+                free.append(s)
+            cycle += 1
+
+
+        
     @override
     def __str__(self):
         string = ""
