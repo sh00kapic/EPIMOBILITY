@@ -85,6 +85,20 @@ All jobs of `.github/workflows/ci.yml`: `Conventional Commits`, `Lint (pre-commi
 CI rejects any shipped dependency whose licence is not allowed. If the new licence suits an MIT project, add it to
 `allow-only` in `[tool.pip-licenses]` (`pyproject.toml`) and explain the choice in the PR.
 
+### Changing the data model
+
+A change to `apps/api/app/db.py` (table, column, constraint) comes with a migration in the same PR. The API applies
+migrations at startup, so a deployed database follows without losing its data.
+
+```bash
+uv run alembic upgrade head                                     # local database (DATABASE_URL) at the latest version
+uv run alembic revision --autogenerate -m "add city to universities"
+```
+
+Read the generated file in `apps/api/app/migrations/versions/` before committing: autogenerate leaves out a `CHECK`
+declared on a column, and does not know how to fill a new non-null column of existing rows.
+`apps/api/tests/functional/test_migrations.py` fails if the migrations and the models disagree.
+
 ## Adding an assignment criterion
 
 No code to change: a criterion is data, interpreted by `packages/engine/rules`.

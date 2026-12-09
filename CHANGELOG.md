@@ -20,6 +20,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions: [sem
 - Docker Compose: database and API in one command, demo dataset loaded at startup.
 - CI: dependency licence check and secret scan across the full history; Dependabot.
 - Ruff: PEP 8 rules completed (`W`, `N`) and line length checked at 120 characters.
+- Database migrations (Alembic), applied by the API at startup: the schema of a deployed database can change without
+  losing its data. A database created before migrations is adopted as it is.
 
 ### Fixed
 

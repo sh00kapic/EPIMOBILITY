@@ -3,9 +3,11 @@
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
+from alembic import command
+from alembic.config import Config
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
 from pydantic import AfterValidator, BaseModel, Field
-from sqlalchemy import select, text
+from sqlalchemy import inspect, select, text
 from sqlalchemy.orm import Session as OrmSession
 
 from engine import ENGINE_VERSION, algorithms, rules
@@ -16,10 +18,21 @@ from .auth import COOKIE, SECURE_COOKIE, SESSION_TTL, current_user, require_role
 from .db import get_db
 
 
+def migrate(engine) -> None:
+    """Brings the database schema to the latest migration (app/migrations). Does nothing if it is already there."""
+    config = Config()
+    config.set_main_option("script_location", "app:migrations")
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        tables = inspect(connection).get_table_names()
+        if "universities" in tables and "alembic_version" not in tables:
+            command.stamp(config, "0001")  # created by create_all before migrations existed: same schema as 0001
+        command.upgrade(config, "head")
+
+
 @asynccontextmanager
 async def lifespan(_app):
-    # ponytail: create_all at startup; switch to Alembic as soon as a deployed schema has to evolve
-    m.Base.metadata.create_all(m.engine)
+    migrate(m.engine)
     with m.SessionLocal() as db:
         services.seed(db)
     yield
