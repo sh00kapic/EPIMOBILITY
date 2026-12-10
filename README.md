@@ -11,7 +11,14 @@ and rules configurable by the administration.
 
 ## Getting started
 
-Prerequisites: Docker.
+You need Docker and OpenSSL.
+
+```bash
+cp -n .env.example .env
+openssl rand -hex 24
+```
+
+Put the generated value in `POSTGRES_PASSWORD` in `.env`. If you already have a PostgreSQL volume, use its current password or rotate the database role password before changing the value in `.env`.
 
 ```bash
 docker compose up --build       # or: pnpm dev

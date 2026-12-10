@@ -3,12 +3,19 @@
 
 import os
 from datetime import UTC, datetime
+from pathlib import Path
 
 from sqlalchemy import JSON, CheckConstraint, ForeignKey, Text, UniqueConstraint, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///./epimobility.db")
-engine = create_engine(DATABASE_URL)
+connect_args = {}
+if password_file := os.environ.get("DATABASE_PASSWORD_FILE"):
+    password = Path(password_file).read_text(encoding="utf-8").rstrip("\n")
+    if not password:
+        raise RuntimeError("The database password file is empty")
+    connect_args["password"] = password
+engine = create_engine(DATABASE_URL, connect_args=connect_args)
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
 
 
