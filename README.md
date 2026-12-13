@@ -62,6 +62,7 @@ with their respective parts of the project.
 
 - [Architecture](docs/technical/architecture.md) and [decisions (ADR)](docs/adr/)
 - [API reference for web and mobile developers](docs/technical/api.md)
+- [Operations: production server and deployment](docs/technical/operations.md)
 - [Algorithm comparison](docs/technical/benchmark-results.md)
 - [Contributing: hooks, commit convention, branches, adding a criterion](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [MIT License](LICENSE)

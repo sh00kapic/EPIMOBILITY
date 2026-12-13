@@ -53,7 +53,7 @@ No task queue, no external cache, no second service: a 1,000 × 100 run takes �
 | Database | PostgreSQL 16, SQLAlchemy 2, Alembic | JSONB for configurations, snapshots, free-form attributes; integrity constraints in the database; versioned migrations |
 | Passwords / sessions | argon2-cffi, opaque sessions in the database | ADR-0005 |
 | Tests / quality | pytest, ruff (lint + format), pre-commit | One command for everything |
-| Containers / CI / CD | Docker Compose, GitHub Actions, Fly.io (API, machine that does not go to sleep) + Neon (Postgres), free tiers | Deployment on every merge to `main`; Render's free tier ruled out: sleep mode ≈ 50 s, fatal in a demo |
+| Containers / CI / CD | Docker Compose, GitHub Actions, an AWS server behind nginx (ADR-0008) | Deployment on every merge to `main`, over SSH; operations in `operations.md` |
 | Mobile push | FCM HTTP v1, sending by topic | One call for the whole cohort, iOS and Android |
 
 The engine uses only the standard library: it can be tested and measured without a database or server.
@@ -273,7 +273,7 @@ Comparison at the required size (nominal): Gale-Shapley 62.9% 1st wishes, 17.8% 
 
 **CI** (GitHub Actions, every PR): Conventional Commits, `ruff check` + `ruff format --check`, dependency licences (`pip-licenses`), secrets across the full history (`gitleaks`), `pytest`, benchmark, `docker build`. Required checks on `main`.
 
-**CD**: merge to `main` → Fly.io deployment; `alembic upgrade head` at startup; demo dataset seeded if the database is empty. The SPA is built in the image and served by the API under `/` (the API under `/api`). Mobile: APK / simulator build published as an artifact by the pipeline of the mobile repository (or of the same repository, open question §14).
+**CD**: merge to `main` → CI → deployment to the AWS server over SSH (ADR-0008, `operations.md`); migrations applied when the API starts; demo dataset seeded if the database is empty. nginx serves the web app and forwards `/api` to the API. Mobile: simulator build published as an artifact by the pipeline.
 
 **Local startup**: `docker compose up` starts Postgres + API, applies the migrations, loads 100 universities and 1,000 students (`generate(seed=42)`), creates one admin account and three demo student accounts (passwords in `.env.example`). Swagger at `http://localhost:8000/docs`.
 

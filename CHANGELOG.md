@@ -14,6 +14,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions: [sem
 - Reproducible generator of fictional students and stress scenarios (`packages/generator`).
 - Proof-of-concept API (`apps/api`): cookie and Bearer sessions, student and admin roles, catalogue, wishes,
   versioned configurations, runs, publication, explained result, replay, what-if comparison.
+- Deployment to the production server on every merge to `main` (`deploy/docker-compose.yml`, last job
+  of CI), documented in `docs/technical/operations.md` and ADR-0008.
 - API reference for web and mobile developers (`docs/technical/api.md`): sign-in, errors, every route with a real
   example, how to display a result, routes not built yet.
 - Unit, functional and end-to-end tests; CI (`ci.yml`) with Docker build and PostgreSQL.
