@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from .University import University
 
+
 class Student:
     def __init__(self, name: str, preferences: list[str]):
         """

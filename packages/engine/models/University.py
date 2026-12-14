@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import math
 
+
 class University:
     def __init__(self, name: str, preferences: list[str]):
         """
@@ -51,7 +52,7 @@ class University:
         if self.choice is None:
             return math.inf
         return self.rank[self.choice]
-    
+
     def get_uni_choice_index_preferences_multi(self) -> float:
         """
         Get the university choice based on the lowest rank.
@@ -100,7 +101,7 @@ class University:
         choice = self.get_uni_choice_index_preferences()
         pretendant = self.get_uni_index_preferences(s)
         return pretendant < choice
-    
+
     def prefers_multi(self, s: str) -> bool:
         """
         Check if the pretendant student is eligible to be one of the preferred
@@ -156,7 +157,7 @@ class University:
             return False, None
         if len(self.choices) < self.capacity:
             self.choices.append(student)
-            return True , None
+            return True, None
         evicted = self.remove_lowest_student()
         self.choices.append(student)
         return True, evicted

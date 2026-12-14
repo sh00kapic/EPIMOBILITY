@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 from collections import deque
 from typing import override
+
 from packages.engine.models.Student import Student
 from packages.engine.models.University import University
+
 
 class StudentPool:
     def __init__(self, pool: list[Student]):
@@ -125,7 +127,7 @@ class StudentPool:
                 cycle += 1
                 continue
             evicted = s.engage_multi(uni)
-            
+
             if s.is_engaged():
                 if evicted is not None:
                     other = students[evicted]
@@ -134,7 +136,7 @@ class StudentPool:
             else:
                 free.append(s)
             cycle += 1
-            
+
     @override
     def __str__(self):
         string = ""
