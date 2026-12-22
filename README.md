@@ -11,7 +11,14 @@ and rules configurable by the administration.
 
 ## Getting started
 
-Prerequisites: Docker.
+You need Docker and OpenSSL.
+
+```bash
+cp -n .env.example .env
+openssl rand -hex 24
+```
+
+Put the generated value in `POSTGRES_PASSWORD` in `.env`. If you already have a PostgreSQL volume, use its current password or rotate the database role password before changing the value in `.env`.
 
 ```bash
 docker compose up --build       # or: pnpm dev
@@ -42,6 +49,7 @@ Strategy and rationale for each test level: [`docs/technical/testing.md`](docs/t
 ## Repository layout
 
 ```
+ai/                     frontend AI contributions and interface mockup
 apps/
   api/                  Python REST API (FastAPI): auth, roles, catalogue, wishes, runs, publication, replay
 packages/
@@ -55,7 +63,7 @@ docker-compose.yml      database + API in one command
 pyproject.toml, uv.lock locked Python environment; package.json, pnpm-lock.yaml: repository scripts
 ```
 
-`apps/web`, `apps/mobile`, `packages/shared`, `data/` and `docs/user`, `docs/accessibility`, `docs/brand` will arrive
+`packages/shared`, `data/` and `docs/user`, `docs/accessibility`, `docs/brand` will arrive
 with their respective parts of the project.
 
 ## Documentation
@@ -72,3 +80,4 @@ with their respective parts of the project.
 | Tool | Usage |
 |---|---|
 | Claude (Anthropic) | backend: help with design, API and engine code, tests, CI and documentation; all code is reviewed in pull requests and explained by the team |
+| Codex (OpenAI) | Documented the frontend code and wrote the web tests. See [frontend AI contributions](ai/README.md) and the [AI-generated mockup](ai/epimobility-mockup.pdf). |

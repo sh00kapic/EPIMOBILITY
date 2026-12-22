@@ -1,0 +1,117 @@
+/* Load the typeface locally so the site works without an external font service. */
+@font-face {
+  font-family: Inter;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/* Shared colors and sizing for the student and administration pages. */
+:root {
+  --ink: #12203a;
+  --muted: #596980;
+  --border: #dce3ed;
+  --blue: #2058df;
+  --light-blue: #eaf1ff;
+  --width: 1160px;
+  font: 15px/1.5 Inter, system-ui, sans-serif;
+  color: var(--ink);
+  background: #f7f9fc;
+}
+
+* { box-sizing: border-box; }
+body, h1, h2, p, dl, dd { margin: 0; }
+
+h1 {
+  font-size: clamp(28px, 3vw, 36px);
+  letter-spacing: -0.045em;
+  line-height: 1.24;
+  font-weight: 730;
+}
+
+h2 {
+  font-size: 19px;
+  letter-spacing: -0.03em;
+  line-height: 1.35;
+  font-weight: 680;
+}
+
+p { color: var(--muted); }
+h1 + p { margin-top: 7px; font-size: 16px; }
+h2 + p { margin-top: 5px; }
+svg { flex-shrink: 0; stroke-width: 1.85; }
+svg[width="24"] { width: 19px; height: 19px; }
+
+/* Use standard form elements with the same keyboard focus indicator. */
+button, input, select {
+  font: inherit;
+  font-size: 14px;
+  color: inherit;
+  min-height: 44px;
+  min-width: 0;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0 15px;
+}
+
+button, select, summary { cursor: pointer; }
+button, summary, select { font-weight: 550; }
+
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+
+button:disabled { opacity: 0.48; cursor: default; }
+button:hover:enabled, button.selected { background: var(--light-blue); color: var(--blue); }
+button.primary { background: var(--blue); color: white; border-color: var(--blue); }
+button.primary:hover:enabled { background: #1645bd; color: white; }
+button.secondary { border: 0; color: var(--blue); }
+:focus-visible { outline: 3px solid #6397f8; outline-offset: 2px; }
+
+label {
+  display: grid;
+  gap: 6px;
+  font-weight: 550;
+  font-size: 14px;
+}
+
+input { font-weight: 400; }
+input::placeholder { color: #6a788e; }
+input:user-invalid { border-color: #b9454a; }
+
+/* Basic layout helpers for short forms, messages and grouped actions. */
+.stack { display: grid; gap: 18px; }
+.row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.spread { justify-content: space-between; }
+
+.panel, dialog {
+  background: white;
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 22px;
+  box-shadow: 0 2px 4px #192e5406;
+}
+
+dialog { width: min(94%, 410px); padding: 28px; }
+dialog .stack { gap: 10px; }
+dialog p { margin-bottom: 10px; }
+dialog::backdrop { background: #0c19395c; }
+
+.notice, [role="alert"] {
+  margin-bottom: 20px;
+  padding: 13px 18px;
+  background: var(--light-blue);
+  color: #1d459a;
+  border-radius: 10px;
+}
+
+[role="alert"] {
+  background: #ffebeb;
+  color: #9e242c;
+  overflow-wrap: anywhere;
+}
