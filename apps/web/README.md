@@ -4,7 +4,7 @@ The React app uses the same FastAPI backend as the mobile app. The backend gener
 
 ## Start locally
 
-Install Node.js 22.12 or newer and uv. Open two terminals at the repository root.
+Use Node.js 22.22.2+ or 24.15+ and uv. Open two terminals at the repository root.
 
 In the first terminal, start FastAPI with its default SQLite database.
 
@@ -31,6 +31,23 @@ Open [the web app](http://localhost:5173). The **Student** and **Admin** buttons
 3. Sign out from the account menu and sign in as an admin. Choose rules, an algorithm and an optional seed. Select **Run matching**. Try the other algorithm with the same seed to compare the results.
 4. **Publish** makes a Gale-Shapley run visible to all students and permanently closes wishlist editing in that database. The result uses the choices from the time of the run. Make a fresh run before publishing if choices have changed.
 5. Sign back in as a student and open **Results** to read the decision for each choice.
+
+## Run the web tests
+
+From `apps/web`, run `npm ci` once after installing or updating dependencies. Then choose a command.
+
+| Command | What it does |
+| --- | --- |
+| `npm test` | Run all web tests once, as GitHub Actions does. |
+| `npm run test:watch` | Rerun affected tests when you edit a file. Press `q` to quit. |
+| `npm test -- Catalogue` | Run just the catalogue tests. |
+
+Vitest runs the tests in `src/tests`. React Testing Library renders the components in jsdom and lets
+tests interact with them through their labels and buttons. The tests replace `fetch` with a local
+function that returns sample responses, so they run without FastAPI, Docker or a database.
+
+Start with `Catalogue.test.tsx` to see how to render a component, type a search and check the results.
+In `api.test.ts`, the tests call the API helpers directly to check how they handle HTTP responses.
 
 ## Find the code
 
