@@ -1,40 +1,61 @@
 #!/usr/bin/env python3
+"""Collect the QS Asia ranking used by the campus photo scraper."""
 
-import math
+import csv
 import time
+from pathlib import Path
 
-import pandas as pd
 import requests
 
-# URL de base identifiée dans votre cURL
-url = "https://www.topuniversities.com/rankings/endpoint"
+HERE = Path(__file__).resolve().parent
+RANKINGS = HERE / "asia_university_rankings.csv"
+USER_AGENT = "EpiMobility/0.1 (https://github.com/sh00kapic/EPIMOBILITY; university photos)"
+QS = "https://www.topuniversities.com"
 
-# Headers extraits de votre commande cURL
-headers = {
-    "User-Agent": (
-        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36"
-    ),
-    "Accept": "*/*",
-    "X-Requested-With": "XMLHttpRequest",
-    "Referer": "https://www.topuniversities.com/asia-university-rankings?tab=indicators&sort_by=rank&order_by=asc",
-    "sec-ch-ua": '"Chromium";v="152", "Not?A_Brand";v="24", "Google Chrome";v="152"',
-    "sec-ch-ua-mobile": "?0",
-    "sec-ch-ua-platform": '"Linux"',
-}
 
-# Paramètres de base
-items_per_page = 100  # On augmente à 100 par page pour faire moins de requêtes
-all_universities = []
-page = 0
-total_items = None
+def get(session, url, **params):
+    for attempt in range(3):
+        response = session.get(url, params=params, timeout=60, allow_redirects=False)
+        if response.status_code != 429 or attempt == 2:
+            break
+        time.sleep(int(response.headers.get("Retry-After", 30)))
+    response.raise_for_status()
+    if response.status_code != 200:
+        raise ValueError(f"Unexpected HTTP {response.status_code} from {url}")
+    return response
 
-print("Début du scraping...")
 
-while True:
+def write_csv(path, columns, rows):
+    # A failed request or incomplete page must not replace the previous export.
+    temp = path.with_suffix(".csv.part")
+    try:
+        with temp.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=columns, lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(rows)
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def rankings(session):
+    session.headers.update(
+        {
+            "User-Agent": (
+                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36"
+            ),
+            "Accept": "*/*",
+            "X-Requested-With": "XMLHttpRequest",
+            "Referer": "https://www.topuniversities.com/asia-university-rankings?tab=indicators&sort_by=rank&order_by=asc",
+            "sec-ch-ua": '"Chromium";v="152", "Not?A_Brand";v="24", "Google Chrome";v="152"',
+            "sec-ch-ua-mobile": "?0",
+            "sec-ch-ua-platform": '"Linux"',
+        }
+    )
     params = {
         "nid": "4085811",
-        "page": page,
-        "items_per_page": items_per_page,
+        "page": 0,
+        "items_per_page": 100,
         "tab": "indicators",
         "region": "",
         "countries": "",
@@ -54,52 +75,46 @@ while True:
         "subjects": "",
     }
 
-    response = requests.get(url, headers=headers, params=params)
-
-    if response.status_code != 200:
-        print(f"Erreur HTTP {response.status_code} à la page {page}")
-        break
-
-    data = response.json()
-
-    # Récupération de la liste des universités dans le JSON
-    # (selon la structure habituelle du JSON de TopUniversities)
-    nodes = data.get("score_nodes", [])
-
-    if not nodes:
-        print("Plus aucune donnée retournée.")
-        break
-
-    # Si c'est le premier passage, on calcule le nombre total de pages
-    if total_items is None and "total_scores_records" in data:
-        total_items = int(data["total_scores_records"])
-        total_pages = math.ceil(total_items / items_per_page)
-        print(f"Total d'universités à récupérer : {total_items} ({total_pages} pages)")
-
-    # Extraction des données utiles
-    for node in nodes:
-        all_universities.append(
-            {
-                "Rank": node.get("rank_display"),
-                "Title": node.get("title"),
-                "Country": node.get("country"),
-                "City": node.get("city"),
-                "Overall Score": node.get("overall_score"),
-                "NID": node.get("nid"),
-                # Remarque : si d'autres indicateurs vous intéressent (ex: ratio étudiants/profs),
-                # vous pourrez lire les clés directement dans l'objet node.
+    total = None
+    page = 0
+    count = 0
+    seen = set()
+    while total is None or count < total:
+        params["page"] = page
+        data = get(session, QS + "/rankings/endpoint", **params).json()
+        if total is None:
+            total = int(data["total_record"])
+        nodes = data["score_nodes"]
+        count += len(nodes)
+        if not nodes or int(data["current_page"]) != page or int(data["total_record"]) != total or count > total:
+            raise ValueError(f"Inconsistent QS data on page {page}")
+        for node in nodes:
+            nid = str(node.get("nid") or "")
+            if not nid and not node.get("title"):
+                continue  # QS includes anonymous, rank-only placeholders.
+            if not nid.isascii() or not nid.isdigit() or nid in seen or not node.get("title"):
+                raise ValueError(f"Invalid or duplicate QS entry on page {page}: {nid!r}")
+            seen.add(nid)
+            path = node["path"]
+            if not path.startswith("/universities/"):
+                raise ValueError(f"Unexpected QS profile path for {nid}")
+            yield {
+                "Rank": node["rank_display"],
+                "Title": node["title"].strip(),
+                "Country": node["country"],
+                "City": (node["city"] or "").strip(),
+                "Overall Score": node["overall_score"],
+                "NID": nid,
+                "Source": QS + path,
             }
-        )
+        page += 1
+        if count < total:
+            time.sleep(0.5)
+    if not seen:
+        raise ValueError("No identifiable universities in the QS response")
+    print(f"QS Asia: {len(seen)} universities, {total - len(seen)} unnamed rows skipped.")
 
-    print(f"Page {page + 1} récupérée ({len(nodes)} universités ajoutées)...")
 
-    page += 1
-
-    # Pause de courtoisie pour éviter le blocage IP
-    time.sleep(0.5)
-
-# Convertir en Dataframe Pandas et exporter en CSV
-df = pd.DataFrame(all_universities)
-df.to_csv("asia_university_rankings.csv", index=False, encoding="utf-8")
-
-print(f"\nScraping terminé avec succès ! {len(df)} universités enregistrées dans 'asia_university_rankings.csv'.")
+if __name__ == "__main__":
+    with requests.Session() as session:
+        write_csv(RANKINGS, ["Rank", "Title", "Country", "City", "Overall Score", "NID", "Source"], rankings(session))

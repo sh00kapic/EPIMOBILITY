@@ -9,6 +9,14 @@ __pycache__/
 # Local data and secrets
 *.db
 .env
+# Local QS and Wikimedia exports
+/scraping-test/asia_university_rankings.csv
+/scraping-test/suggestions.csv
+/scraping-test/missing_photos.csv
+/scraping-test/*.csv.part
+/data/photos.csv
+/data/photos.csv.part
+/data/destinations/qs-asia/
 # Editors and OS
 .idea/
 .vscode/
