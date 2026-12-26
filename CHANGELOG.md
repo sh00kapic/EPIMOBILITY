@@ -12,6 +12,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions: [sem
 - Matching engine (`packages/engine`): JSON rules configurable without code, Gale-Shapley and Boston,
   automatic stability check, per-wish explanations, benchmark.
 - Reproducible generator of fictional students and stress scenarios (`packages/generator`).
+- QS Asia ranking export, Wikidata suggestions and credited Wikimedia campus photos (`scraping-test/`).
 - Proof-of-concept API (`apps/api`): cookie and Bearer sessions, student and admin roles, catalogue, wishes,
   versioned configurations, runs, publication, explained result, replay, what-if comparison.
 - Deployment to the production server on every merge to `main` (`deploy/docker-compose.yml`, last job

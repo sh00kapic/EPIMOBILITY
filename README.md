@@ -47,6 +47,7 @@ apps/
 packages/
   engine/               pure engine, no I/O: rules/, algorithms/ (Gale-Shapley, Boston, stability), benchmark/
   generator/            reproducible fictional students and universities (seed), stress scenarios
+scraping-test/          standalone QS Asia and Wikimedia Commons collection scripts
 docs/
   technical/            architecture, data model, API, algorithm comparison, test strategy
   adr/                  one decision per file
@@ -65,10 +66,12 @@ with their respective parts of the project.
 - [Operations: production server and deployment](docs/technical/operations.md)
 - [Algorithm comparison](docs/technical/benchmark-results.md)
 - [Contributing: hooks, commit convention, branches, adding a criterion](CONTRIBUTING.md)
+- [University scraper and photo credits](scraping-test/README.md)
 - [Changelog](CHANGELOG.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [MIT License](LICENSE)
 
 ## AI usage
 
 | Tool | Usage |
 |---|---|
+| Codex (OpenAI) | QS and Wikimedia data collection, campus photo matching, scraper code, tests and documentation |
 | Claude (Anthropic) | backend: help with design, API and engine code, tests, CI and documentation; all code is reviewed in pull requests and explained by the team |
