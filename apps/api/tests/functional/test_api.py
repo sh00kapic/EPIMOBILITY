@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session as OrmSession
 
 import generator
 from app import db, services
+from app.main import app
 from engine import rules
 
 PASSWORD = "demo1234"  # password of the test dataset accounts (conftest)
@@ -12,9 +13,9 @@ PASSWORD = "demo1234"  # password of the test dataset accounts (conftest)
 DEFAULT_ID = rules.config_id(rules.DEFAULT_CONFIG)
 
 
-def run(client, admin, algorithm="gale_shapley", seed=7):
+def run(client, admin, algorithm="gale_shapley", seed=7, config_id=DEFAULT_ID):
     r = client.post(
-        "/api/admin/runs", json={"config_id": DEFAULT_ID, "algorithm": algorithm, "seed": seed}, headers=admin
+        "/api/admin/runs", json={"config_id": config_id, "algorithm": algorithm, "seed": seed}, headers=admin
     )
     assert r.status_code == 201, r.text
     return r.json()
@@ -58,6 +59,7 @@ def test_every_route_but_health_and_login_requires_a_session(client):
 def test_roles_are_enforced_server_side(client, admin, student):
     assert client.get("/api/admin/runs", headers=student).status_code == 403
     assert client.post("/api/admin/runs", json={}, headers=student).status_code == 403
+    assert client.put("/api/admin/students/attributes", json={}, headers=student).status_code == 403
     assert client.get("/api/me/wishes", headers=admin).status_code == 403
 
 
@@ -115,6 +117,79 @@ def test_config_versions_are_content_addressed(client, admin):
     renamed = client.post("/api/admin/configs", json={**cfg, "name": "Another name"}, headers=admin)
     assert (first.status_code, renamed.status_code) == (201, 200)  # renaming does not create a version
     assert first.json()["id"] == renamed.json()["id"] != DEFAULT_ID
+
+
+# ── student attributes: values of the criteria added by the administration ────
+def import_attributes(client, admin, values):
+    return client.put("/api/admin/students/attributes", json=values, headers=admin)
+
+
+def stored_attributes(*student_ids):
+    s = next(app.dependency_overrides[db.get_db]())
+    return [s.get(db.Student, i).attributes for i in student_ids]
+
+
+def with_criterion(key):
+    """Default rules plus a penalty on `key`: up to 50 points for a value of 20."""
+    penalty = {"key": key, "weight": -0.5, "min": 0, "max": 20}
+    return {**rules.DEFAULT_CONFIG, "criteria": [*rules.DEFAULT_CONFIG["criteria"], penalty]}
+
+
+def test_an_imported_attribute_becomes_a_criterion(client, admin):
+    before = run(client, admin)
+    config = with_criterion("absences")
+    assert client.post("/api/admin/configs", json=config, headers=admin).status_code == 422  # no student has it yet
+    r = import_attributes(client, admin, {f"S{i:05d}": {"absences": 20 * (i % 2)} for i in range(60)})
+    assert (r.status_code, r.json()) == (200, {"updated": 60})
+    config_id = client.post("/api/admin/configs", json=config, headers=admin).json()["id"]
+    after = run(client, admin, config_id=config_id)
+    moved = client.get(f"/api/admin/runs/{before['id']}/compare/{after['id']}", headers=admin).json()["moved"]
+    assert moved, "a 50-point penalty on half of the students should change the assignment"
+
+
+def test_import_changes_only_the_attributes_it_names(client, admin):
+    import_attributes(client, admin, {"S00000": {"absences": 2, "campus": "Paris"}, "S00001": {"absences": 5}})
+    r = import_attributes(client, admin, {"S00000": {"absences": 3, "personal_project": True}})
+    assert r.json() == {"updated": 1}
+    assert stored_attributes("S00000", "S00001") == [
+        {"absences": 3, "campus": "Paris", "personal_project": True},
+        {"absences": 5},
+    ]
+
+
+def test_import_reports_every_error_and_writes_nothing(client, admin):
+    bad = """{
+        "S00000": {"absences": 2},
+        "S99999": {"absences": 2},
+        "S00001": {"gpa": 4, "lottery": 0, "absences": null, "campus": ["Paris"]},
+        "S00002": {"absences": NaN, "campus": "\\ud800"},
+        "S00003": {"absences": 1%s, "\\ud800": 1}
+    }""" % ("0" * 400)
+    r = client.put("/api/admin/students/attributes", content=bad, headers={**admin, "Content-Type": "application/json"})
+    assert r.status_code == 422, r.text
+    errors = r.json()["detail"].removeprefix("invalid attributes: ").split("; ")
+    assert errors == [
+        "'S99999': unknown student",
+        "'S00001'.'gpa': reserved name",
+        "'S00001'.'lottery': reserved name",  # importing it would let the administration choose who wins a tie
+        "'S00001'.'absences': number, text or true/false required",
+        "'S00001'.'campus': number, text or true/false required",
+        "'S00002'.'absences': finite number or valid text required",
+        "'S00002'.'campus': finite number or valid text required",
+        "'S00003'.'absences': finite number or valid text required",
+        "'S00003'.'\\ud800': finite number or valid text required",
+    ]
+    assert stored_attributes("S00000") == [{}]
+
+
+def test_text_attribute_in_a_numeric_rule_is_an_input_error(client, admin):
+    """The configuration is valid when created; the text arrives later. It used to be a TypeError, so a 500."""
+    import_attributes(client, admin, {"S00000": {"absences": 2}})
+    config_id = client.post("/api/admin/configs", json=with_criterion("absences"), headers=admin).json()["id"]
+    import_attributes(client, admin, {"S00000": {"absences": "two"}})
+    r = client.post("/api/admin/runs", json={"config_id": config_id, "algorithm": "gale_shapley"}, headers=admin)
+    assert r.status_code == 422
+    assert "'absences'" in r.json()["detail"] and "S00000" in r.json()["detail"]
 
 
 # ── runs: assignment, publication, explained result ──────────────────────────

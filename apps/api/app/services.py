@@ -74,6 +74,38 @@ def attribute_keys(db) -> tuple[set, set]:
     return s_keys, u_keys
 
 
+def _attribute_error(key: str, value) -> str | None:
+    if key in rules.STUDENT_KEYS:
+        return "reserved name"
+    if not isinstance(value, bool | int | float | str):
+        return "number, text or true/false required"
+    try:  # NaN, a number beyond float range or a lone surrogate: stored once, it would break every later run
+        number = float(value) if isinstance(value, int) else value
+        json.dumps([key, number], allow_nan=False, ensure_ascii=False).encode()
+    except (ValueError, OverflowError):
+        return "finite number or valid text required"
+    return None
+
+
+def import_attributes(db, values: dict[str, dict]) -> int:
+    """Adds or replaces the attributes named for each student and keeps the others. All or nothing: ValueError listing
+    every error."""
+    students = {s.id: s for s in db.scalars(select(m.Student))}
+    errors = [f"{sid!r}: unknown student" for sid in values if sid not in students]
+    errors += [
+        f"{sid!r}.{key!r}: {error}"
+        for sid, attributes in values.items()
+        for key, value in attributes.items()
+        if (error := _attribute_error(key, value))
+    ]
+    if errors:
+        raise ValueError("invalid attributes: " + "; ".join(errors))
+    for sid, attributes in values.items():
+        students[sid].attributes = {**students[sid].attributes, **attributes}  # new dict: a JSON column misses updates
+    db.commit()
+    return len(values)
+
+
 def load_inputs(db) -> tuple[list, list]:
     """Current database state → engine objects, sorted by id: row order never influences the result."""
     unis = [

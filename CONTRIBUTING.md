@@ -103,8 +103,9 @@ declared on a column, and does not know how to fill a new non-null column of exi
 
 No code to change: a criterion is data, interpreted by `packages/engine/rules`.
 
-1. Give each student the value in their `attributes` (e.g. `{"absences": 3}`); for a threshold specific to a
-   university, in the university's `attributes` (e.g. `{"min_associative": 40}`).
+1. Give each student the value in their `attributes` (`PUT /api/admin/students/attributes`, e.g.
+   `{"S00001": {"absences": 3}}`); for a threshold specific to a university, in the university's `attributes`
+   (e.g. `{"min_associative": 40}`).
 2. Create a new configuration version (`POST /api/admin/configs`) that uses it: weight in
    `criteria`, threshold in `eliminatory`, points in `bonuses`, or tie-break in `tie_break`. A key unknown to the
    data is rejected with the list of available keys.

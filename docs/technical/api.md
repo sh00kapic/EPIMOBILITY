@@ -232,6 +232,34 @@ with every error in one string, separated by `; `:
 
 Most errors start with the path of the faulty entry (`criteria[0]`), which lets the form point at it.
 
+### Student attributes
+
+A rule can use a value the platform does not know yet (absences, personal project, campus…). Import the values first,
+then create the configuration that uses them: a key that no student has is rejected.
+
+```http
+PUT /api/admin/students/attributes
+{"S00001": {"absences": 2, "personal_project": true}, "S00002": {"absences": 12}}
+```
+
+The response is `200` `{"updated": 2}`, the number of students in the request. A value is a number, a text or
+`true`/`false`. The attributes named are added or replaced; the other attributes and the other students do not change.
+
+One error and nothing is saved. The `422` lists every error in one string, separated by `; `:
+
+```json
+{"detail": "invalid attributes: 'S99999': unknown student; 'S00001'.'gpa': reserved name; 'S00002'.'absences': number, text or true/false required"}
+```
+
+The reserved names are those the rules already use: `gpa`, `english_score`, `english_pct`, `english_cefr`,
+`associative` and `lottery`.
+
+Two traps to show in the admin screen:
+
+- a student **without** the value gets 0 points for a criterion, but is **ineligible** everywhere for a threshold,
+  unless the rule sets `default`;
+- a text only works with `==`, `!=` and `in`. With any other rule, starting a run returns `422` and names the student.
+
 ### Runs
 
 | Request | Response |

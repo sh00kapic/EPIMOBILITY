@@ -176,6 +176,15 @@ def create_config(config: dict, _: Admin, db: Db, response: Response):
     return {"id": existing.id, "name": existing.name}
 
 
+@api.put("/admin/students/attributes")
+def put_attributes(values: dict[str, dict], _: Admin, db: Db):
+    """`{student id: {attribute: value}}`: values used by the criteria the administration adds to a configuration."""
+    try:
+        return {"updated": services.import_attributes(db, values)}
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+
+
 class RunIn(BaseModel):
     config_id: str
     algorithm: Literal[tuple(algorithms.ALGORITHMS)]  # type: ignore[valid-type]

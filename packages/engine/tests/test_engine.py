@@ -3,6 +3,8 @@
 import copy
 import random
 
+import pytest
+
 import generator
 from engine import algorithms, rules
 from engine.algorithms import metrics
@@ -142,6 +144,27 @@ def test_new_criterion_without_code_changes_outcome():
     cfg["criteria"].append({"key": "absences", "weight": -0.5, "min": 0, "max": 20, "default": 0})
     res, _ = solve([u], [strong, weak], cfg)
     assert res.assignment["S2"] == "U0" and res.assignment["S1"] is None
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"criteria": [{"key": "absences", "weight": -0.5, "min": 0, "max": 20}]},
+        {"eliminatory": [{"key": "absences", "op": "<=", "value": 10}]},
+        {"bonuses": [{"key": "absences", "op": "<", "value": 3, "points": 5}]},
+    ],
+    ids=["criterion", "threshold", "bonus"],
+)
+def test_text_value_in_a_numeric_rule_names_the_student(extra):
+    """ValueError, the only exception the API turns into a 422: it used to be a TypeError."""
+    with pytest.raises(ValueError, match="'absences'.*'two'.*S1"):
+        solve([uni("U0")], [mk("S1", wishes=("U0",), absences="two")], {**CFG, **extra})
+
+
+def test_text_attribute_can_be_compared_for_equality():
+    s = mk("S1", campus="Paris")
+    bonus = [{"key": "campus", "op": "in", "value": ["Paris", "Lyon"], "points": 5}]
+    assert rules.score(s, {**CFG, "bonuses": bonus}) == rules.score(s, CFG) + 5
 
 
 def test_tie_break_is_total_and_configurable():

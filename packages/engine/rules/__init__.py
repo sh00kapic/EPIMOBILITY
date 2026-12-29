@@ -192,6 +192,18 @@ def student_value(student, key, default=None):
     return student.attributes.get(key, default)
 
 
+def _require_number(student, key, v) -> None:
+    """Attributes are free-form: text where a rule computes or orders is an input error naming the student."""
+    if not isinstance(v, NUM):
+        raise ValueError(f"{key!r}: number required by the rules, got {v!r} for {student.id}")
+
+
+def _holds(student, rule, v, constant) -> bool:
+    if rule["op"] in ORDERED:
+        _require_number(student, rule["key"], v)
+    return OPS[rule["op"]](v, constant)
+
+
 def university_value(uni, key):
     """Built-in or added attribute. Absent ⇒ None ⇒ the threshold does not apply to this university."""
     if key == "min_cefr":
@@ -213,9 +225,7 @@ def failed_thresholds(student, uni, config):
         ref = university_value(uni, rule["ref"]) if "ref" in rule else _const(rule["key"], rule["value"])
         if ref is None:
             continue  # the university does not have this threshold
-        if v is None or not OPS[rule["op"]](
-            v, ref
-        ):  # attribute missing for the student ⇒ ineligible (cautious; set `default`)
+        if v is None or not _holds(student, rule, v, ref):  # missing attribute ⇒ ineligible (cautious; set `default`)
             failed.append(
                 {
                     "key": rule["key"],
@@ -242,10 +252,11 @@ def score(student, config, uni=None) -> float:
         v = student_value(student, c["key"], c.get("default"))
         if v is None:
             continue  # criterion missing for this student ⇒ 0 points (documented; otherwise set `default`)
+        _require_number(student, c["key"], v)
         total += c["weight"] * min(100.0, max(0.0, 100.0 * (v - c["min"]) / (c["max"] - c["min"])))
     for b in bonuses:
         v = student_value(student, b["key"], b.get("default"))
-        if v is not None and OPS[b["op"]](v, _const(b["key"], b["value"])):
+        if v is not None and _holds(student, b, v, _const(b["key"], b["value"])):
             total += b["points"]
     return round(total, 4)  # fixed rounding: no floating-point noise in equalities ⇒ identical replay
 

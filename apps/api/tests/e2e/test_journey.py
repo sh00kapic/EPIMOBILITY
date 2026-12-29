@@ -90,13 +90,27 @@ def test_full_assignment_campaign(http):
     compare = http.get(f"/api/admin/runs/{gs['id']}/compare/{boston['id']}", headers=admin).json()
     assert compare["moved"], "two different algorithms should move students"
 
-    # 4. Publication, then the student reads their explained result; their wishes are now frozen.
+    # 4. The administration adds a criterion without a developer: values for the whole cohort, then a rule using them.
+    absences = {f"S{i:05d}": {"absences": 20 * (i % 2)} for i in range(1000)}
+    imported = http.put("/api/admin/students/attributes", json=absences, headers=admin)
+    assert (imported.status_code, imported.json()) == (200, {"updated": 1000}), imported.text
+    rules = http.get("/api/admin/configs", headers=admin).json()[0]["config"]
+    rules["criteria"].append({"key": "absences", "weight": -0.5, "min": 0, "max": 20})
+    config = http.post("/api/admin/configs", json=rules, headers=admin).json()
+    what_if = http.post(
+        "/api/admin/runs",
+        json={"config_id": config["id"], "algorithm": "gale_shapley", "seed": gs["seed"]},
+        headers=admin,
+    ).json()
+    assert http.get(f"/api/admin/runs/{gs['id']}/compare/{what_if['id']}", headers=admin).json()["moved"]
+
+    # 5. Publication, then the student reads their explained result; their wishes are now frozen.
     assert http.post(f"/api/admin/runs/{gs['id']}/publish", headers=admin).status_code == 200
     result = http.get("/api/me/result", headers=student).json()
     assert result["run_id"] == gs["id"] and len(result["explanation"]) == 5
     assert http.put("/api/me/wishes", json={"wishes": wishes}, headers=student).status_code == 409
 
-    # 5. Identical replay, then logout: the token is revoked.
+    # 6. Identical replay, then logout: the token is revoked.
     assert http.post(f"/api/admin/runs/{gs['id']}/replay", headers=admin).json()["identical"] is True
     assert http.post("/api/auth/logout", headers=student).status_code == 204
     assert http.get("/api/me", headers=student).status_code == 401

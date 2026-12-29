@@ -130,7 +130,7 @@ Resolving a student key: derived (`english_cefr`, `english_pct`), built-in (`gpa
 
 ### 5.2 Adding a criterion without modifying the code
 
-1. Fill in the attribute: `PUT /admin/students/attributes` (CSV `student_id,key,value` or JSON) in one request for the whole cohort, or `PATCH /admin/students/{id}` one at a time; likewise `PUT /admin/universities/{id}` for a university-side threshold.
+1. Fill in the attribute: `PUT /admin/students/attributes` (JSON today, CSV `student_id,key,value` planned) in one request for the whole cohort, or `PATCH /admin/students/{id}` one at a time; likewise `PUT /admin/universities/{id}` for a university-side threshold.
 2. In the admin area, add the entry to `criteria`, `bonuses`, `eliminatory` or `tie_break`; validate; save → new version.
 3. Launch a run with this version.
 

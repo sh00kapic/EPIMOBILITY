@@ -14,6 +14,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions: [sem
 - Reproducible generator of fictional students and stress scenarios (`packages/generator`).
 - Proof-of-concept API (`apps/api`): cookie and Bearer sessions, student and admin roles, catalogue, wishes,
   versioned configurations, runs, publication, explained result, replay, what-if comparison.
+- API: `PUT /api/admin/students/attributes` imports the student values used by the criteria the administration adds
+  (absences, personal project…), for the whole cohort in one request.
 - Deployment to the production server on every merge to `main` (`deploy/docker-compose.yml`, last job
   of CI), documented in `docs/technical/operations.md` and ADR-0008.
 - API reference for web and mobile developers (`docs/technical/api.md`): sign-in, errors, every route with a real
@@ -32,5 +34,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions: [sem
 - Rule configurations: a malformed configuration (wrong shape or type, constant that cannot be compared,
   non-finite number) is rejected with a 422 listing every error and is never stored. It used to end in a 500, at
   creation or at every run on the stored configuration.
+- Rules engine: a text attribute used by a rule that needs a number stops the run with a 422 naming the student; it
+  used to end in a 500.
 - Rules engine: CEFR levels given in a list (`"op": "in", "value": ["C1", "C2"]`) are compared like single levels
   and explained in letters; they were silently ignored. `ENGINE_VERSION` becomes 1.0.1.
