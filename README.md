@@ -61,6 +61,7 @@ with their respective parts of the project.
 
 ## Documentation
 
+- For students and administrators: [frequently asked questions](docs/user/faq.md) and [glossary](docs/user/glossary.md)
 - [Architecture](docs/technical/architecture.md) and [decisions (ADR)](docs/adr/)
 - [API reference for web and mobile developers](docs/technical/api.md)
 - [Operations: production server and deployment](docs/technical/operations.md)

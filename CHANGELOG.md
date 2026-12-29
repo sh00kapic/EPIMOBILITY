@@ -21,6 +21,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions: [sem
   of CI), documented in `docs/technical/operations.md` and ADR-0008.
 - API reference for web and mobile developers (`docs/technical/api.md`): sign-in, errors, every route with a real
   example, how to display a result, routes not built yet.
+- User documentation: glossary and frequently asked questions for students and administrators (`docs/user/`).
 - Unit, functional and end-to-end tests; CI (`ci.yml`) with Docker build and PostgreSQL.
 - Docker Compose: database and API in one command, demo dataset loaded at startup.
 - CI: dependency licence check and secret scan across the full history; Dependabot.
