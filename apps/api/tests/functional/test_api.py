@@ -1,6 +1,8 @@
 """Functional tests: each business or security rule exposed by the API, checked by a real HTTP call
 (in process) against a fresh database. The engine, already covered by unit tests, is treated here as a black box."""
 
+from datetime import UTC, datetime, timedelta
+
 from sqlalchemy.orm import Session as OrmSession
 
 import generator
@@ -18,6 +20,18 @@ def run(client, admin, algorithm="gale_shapley", seed=7):
     )
     assert r.status_code == 201, r.text
     return r.json()
+
+
+def set_deadline(client, admin, when):
+    deadline = when.isoformat() if when else None
+    r = client.put("/api/admin/settings", json={"wishes_deadline": deadline}, headers=admin)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def close_wishes(client, admin):
+    """Deadline now: the runs started after this call can be published."""
+    return set_deadline(client, admin, datetime.now(UTC))
 
 
 # ── authentication and access control (OWASP A01, A07) ────────────────────────
@@ -51,7 +65,14 @@ def test_web_cookie_session_and_logout(client):
 
 
 def test_every_route_but_health_and_login_requires_a_session(client):
-    for path in ("/api/me", "/api/universities", "/api/me/wishes", "/api/me/result", "/api/admin/runs"):
+    for path in (
+        "/api/me",
+        "/api/universities",
+        "/api/me/wishes",
+        "/api/me/result",
+        "/api/admin/runs",
+        "/api/admin/settings",
+    ):
         assert client.get(path).status_code == 401, path
 
 
@@ -77,6 +98,50 @@ def test_a_student_only_touches_their_own_wishes(client, student, login):
     ids = [u["id"] for u in client.get("/api/universities", headers=student).json()]
     client.put("/api/me/wishes", json={"wishes": ids[:5]}, headers=student)
     assert client.get("/api/me/wishes", headers=other).json() == before
+
+
+# ── wishes deadline: set by the admin, closes the wishes, gates the publication ──
+def test_only_the_admin_sets_the_wishes_deadline(client, admin, student):
+    assert client.get("/api/admin/settings", headers=admin).json() == {"wishes_deadline": None}
+    later = {"wishes_deadline": "2030-01-15T23:00:00+01:00"}
+    assert client.put("/api/admin/settings", json=later, headers=student).status_code == 403
+    no_zone = client.put("/api/admin/settings", json={"wishes_deadline": "2030-01-15T23:00:00"}, headers=admin)
+    assert no_zone.status_code == 422  # a date without time zone means a different instant for each reader
+    assert client.put("/api/admin/settings", json=later, headers=admin).status_code == 200
+    stored = client.get("/api/admin/settings", headers=admin).json()["wishes_deadline"]
+    assert datetime.fromisoformat(stored) == datetime(2030, 1, 15, 22, 0, tzinfo=UTC)
+
+
+def test_wishes_close_at_the_deadline(client, admin, student):
+    wishes = client.get("/api/me/wishes", headers=student).json()
+    assert wishes["open"] is True and wishes["deadline"] is None
+    set_deadline(client, admin, datetime.now(UTC) + timedelta(days=1))
+    assert client.get("/api/me/wishes", headers=student).json()["open"] is True
+    assert client.put("/api/me/wishes", json={"wishes": wishes["wishes"]}, headers=student).status_code == 200
+    close_wishes(client, admin)
+    after = client.get("/api/me/wishes", headers=student).json()
+    assert after["open"] is False and after["deadline"] is not None
+    put = client.put("/api/me/wishes", json={"wishes": wishes["wishes"]}, headers=student)
+    assert put.status_code == 409 and "deadline" in put.json()["detail"]
+
+
+def test_only_a_run_computed_after_the_deadline_is_published(client, admin, student):
+    """The run reads the wishes when it is computed. A wish changed after the run used to be accepted, then ignored
+    at publication: the student saw a result explained with their old wishes."""
+    early = run(client, admin)
+    ids = [u["id"] for u in client.get("/api/universities", headers=student).json()]
+    assert client.put("/api/me/wishes", json={"wishes": ids[-5:]}, headers=student).status_code == 200
+    still_open = client.post(f"/api/admin/runs/{early['id']}/publish", headers=admin)
+    assert still_open.status_code == 409 and "open" in still_open.json()["detail"]
+    set_deadline(client, admin, datetime.now(UTC) - timedelta(days=1))  # a past date closes the wishes now
+    too_early = client.post(f"/api/admin/runs/{early['id']}/publish", headers=admin)
+    assert too_early.status_code == 409 and "before the wishes deadline" in too_early.json()["detail"]
+    replayed = client.post(f"/api/admin/runs/{early['id']}/replay", headers=admin).json()["run"]  # old wishes, new date
+    assert client.post(f"/api/admin/runs/{replayed['id']}/publish", headers=admin).status_code == 409
+    final = run(client, admin)
+    assert client.post(f"/api/admin/runs/{final['id']}/publish", headers=admin).status_code == 200
+    explained = [e["university"] for e in client.get("/api/me/result", headers=student).json()["explanation"]]
+    assert explained == ids[-5:]  # the published result uses the wishes the student sees
 
 
 # ── versioned configurations ─────────────────────────────────────────────────
@@ -124,6 +189,7 @@ def test_result_is_hidden_until_publication(client, admin, student):
 
 
 def test_run_publish_and_explained_result(client, admin, student):
+    close_wishes(client, admin)
     gs, boston = run(client, admin), run(client, admin, "boston")
     assert gs["metrics"]["blocking_pairs"] == 0 and gs["metrics"]["violations"] == []
     assert client.post(f"/api/admin/runs/{boston['id']}/publish", headers=admin).status_code == 409

@@ -105,6 +105,12 @@ class Run(Base):
     replay_of: Mapped[int | None] = mapped_column(ForeignKey("runs.id"))
 
 
+class Settings(Base):
+    __tablename__ = "settings"  # a single row (id 1), created on the first change by the admin
+    id: Mapped[int] = mapped_column(primary_key=True)
+    wishes_deadline: Mapped[datetime | None]  # None: wishes open
+
+
 class Assignment(Base):
     __tablename__ = "assignments"
     run_id: Mapped[int] = mapped_column(ForeignKey("runs.id"), primary_key=True)

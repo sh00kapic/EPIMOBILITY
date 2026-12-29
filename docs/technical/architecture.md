@@ -82,7 +82,7 @@ runs           id uuid PK · config_id→rule_configs · algorithm · seed int �
 assignments    run_id→runs · student_id→students · university_id→universities nullable · rank smallint nullable
                · score numeric · explanation jsonb · PK(run_id, student_id)
 devices        id · user_id→users · platform ∈ {ios, android} · token text unique · created_at
-settings       key text PK · value jsonb                                   ← wishes_open (only key for now)
+settings       id PK (single row) · wishes_deadline timestamp nullable     ← set by the admin
 ```
 
 Field dictionary: generated from the SQLAlchemy models into `docs/data-model.md`; the names above are those of the engine (`packages/generator`), to avoid any translation between layers. **The database → engine mapping (`services/runs.py : snapshot()`) is the real replay contract: it is covered by a test that loads the demo dataset, builds the snapshot, and checks the expected hash.**
@@ -187,7 +187,7 @@ Admin ─POST /admin/runs {config_id, algorithm, seed?}─▶ API
   3. engine: Problem (validates config ⊗ data) → algorithm → metrics + blocking pairs + explanations   ≈ 16 ms
   4. persist run + 1,000 assignments (one multi-row INSERT), one transaction
   5. 201 {run}  ← immediate comparison
-Admin ─POST /admin/runs/{id}/publish─▶ published_at = now · wishes_open = false · background task: 1 FCM call on the "results" topic
+Admin ─POST /admin/runs/{id}/publish─▶ deadline passed and run computed after it, otherwise 409 · published_at = now · background task: 1 FCM call on the "results" topic
 Student ─GET /me/result─▶ assignment + explanation of the latest published run (published_at max)
 ```
 
@@ -208,17 +208,17 @@ Conventions: JSON, `snake_case`, `application/problem+json` errors (RFC 9457) wi
 |---|---|---|
 | `POST /auth/login` · `POST /auth/logout` · `GET /me` | all | session cookie (web) or Bearer token (mobile), same mechanism |
 | `GET /universities` (filters `continent, country, language, max_cefr, max_cost, q`) · `GET /universities/{id}` | student, admin | `ETag` + `Cache-Control: max-age=300`; `304` if unchanged |
-| `GET /me/wishes` · `PUT /me/wishes` `[id×5]` | student | exactly 5 distinct, existing ids, otherwise `400`; atomic replacement; `409` if `wishes_open = false`; returns `updated_at` |
+| `GET /me/wishes` · `PUT /me/wishes` `[id×5]` | student | exactly 5 distinct, existing ids, otherwise `400`; atomic replacement; `409` once the deadline has passed or results are published; returns `deadline` and `open` |
 | `GET /me/result` | student | latest published run; `404` until something is published |
 | `POST /me/devices {platform, token}` · `DELETE /me/devices/{token}` | student | registration + subscription to the FCM topic `results` |
 | `GET /admin/configs` · `GET /admin/configs/{id}` · `GET /admin/configs/keys` · `POST /admin/configs/validate` · `POST /admin/configs` | admin | idempotent `POST`: same content ⇒ `200` with the existing version, otherwise `201` (`parent_id` = starting version); `keys` = usable keys |
 | `POST /admin/runs` · `GET /admin/runs` · `GET /admin/runs/{id}` · `GET /admin/runs/{id}/assignments?format=json\|csv` | admin | synchronous run, `201`; optional `seed` (default: random, stored) |
-| `GET /admin/runs/{a}/compare/{b}` · `POST /admin/runs/{id}/replay` · `POST /admin/runs/{id}/publish` | admin | §6; `publish` rejects a Boston or `failed` run (`409`) |
+| `GET /admin/runs/{a}/compare/{b}` · `POST /admin/runs/{id}/replay` · `POST /admin/runs/{id}/publish` | admin | §6; `publish` rejects a Boston or `failed` run, a replay, and a run computed before the wishes deadline (`409`) |
 | `GET /admin/stats` | admin | `{demand: [{university_id, wishes_by_rank: [n1..n5], capacity}], gpa_hist, english_hist, associative_hist, wishes_by_continent, published_run_metrics}` |
 | `GET /admin/students` · `PATCH /admin/students/{id}` · `PUT /admin/students/attributes` | admin | free-form attributes; bulk CSV/JSON import |
 | `POST /admin/students/generate {seed, scenario, n}` | admin | regenerates the fictional cohort; `409` as soon as a run exists (runs reference students) |
 | `GET /admin/universities` · `PUT /admin/universities/{id}` | admin | seats, thresholds, attributes, practical info |
-| `GET /admin/settings` · `PUT /admin/settings` | admin | `wishes_open` |
+| `GET /admin/settings` · `PUT /admin/settings` | admin | `wishes_deadline`, with its time zone; a past date closes the wishes now |
 | `GET /health` | public | database reachable, API and engine version |
 
 Design rule: **no student route takes a student identifier**. Everything goes through `/me`, resolved from the session. There is no path to another student's data.

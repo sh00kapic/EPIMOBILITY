@@ -10,6 +10,7 @@ import socket
 import subprocess
 import sys
 import time
+from datetime import UTC, datetime
 
 import httpx2
 import pytest
@@ -71,9 +72,12 @@ def test_full_assignment_campaign(http):
     assert web.get("/api/me/wishes").json()["wishes"] == wishes
     web.close()
 
-    # 3. The administration runs both algorithms on the full cohort and compares them.
+    # 3. The administration closes the wishes, then runs both algorithms on the full cohort and compares them.
     admin = login(http, "admin@exemple.test")
     assert http.get("/api/admin/runs", headers=student).status_code == 403
+    now = datetime.now(UTC).isoformat()
+    assert http.put("/api/admin/settings", json={"wishes_deadline": now}, headers=admin).status_code == 200
+    assert http.put("/api/me/wishes", json={"wishes": wishes}, headers=student).status_code == 409
     config_id = http.get("/api/admin/configs", headers=admin).json()[0]["id"]
     t0 = time.perf_counter()
     gs = http.post("/api/admin/runs", json={"config_id": config_id, "algorithm": "gale_shapley"}, headers=admin)

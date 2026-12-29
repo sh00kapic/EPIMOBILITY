@@ -1,12 +1,13 @@
 """REST API (§7 of docs/architecture.md), under /api: web and mobile are two clients of it. OpenAPI at /docs."""
 
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 from alembic import command
 from alembic.config import Config
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
-from pydantic import AfterValidator, BaseModel, Field
+from pydantic import AfterValidator, AwareDatetime, BaseModel, Field
 from sqlalchemy import inspect, select, text
 from sqlalchemy.orm import Session as OrmSession
 
@@ -123,16 +124,33 @@ def _published(db):
     return db.scalar(select(m.Run).where(m.Run.published_at.is_not(None)).order_by(m.Run.published_at.desc()))
 
 
+def _deadline(db) -> datetime | None:
+    """Wishes deadline set by the admin, in naive UTC like every stored date; None while none is set."""
+    settings = db.get(m.Settings, 1)
+    return settings.wishes_deadline if settings else None
+
+
+def _utc(moment: datetime | None) -> datetime | None:
+    return moment.replace(tzinfo=UTC) if moment else None  # sent with its time zone: the same instant for every client
+
+
+def _wishes_view(db, student: m.Student) -> dict:
+    deadline = _deadline(db)
+    is_open = (deadline is None or m.now() < deadline) and _published(db) is None
+    return {"wishes": [w.university_id for w in student.wishes], "deadline": _utc(deadline), "open": is_open}
+
+
 @api.get("/me/wishes")
 def get_wishes(user: Student, db: Db):
-    return {"wishes": [w.university_id for w in db.get(m.Student, user.student_id).wishes]}
+    return _wishes_view(db, db.get(m.Student, user.student_id))
 
 
 @api.put("/me/wishes")
 def put_wishes(body: WishesIn, user: Student, db: Db):
-    # ponytail: wishes closed as soon as a run is published; admin `wishes_open` setting when reopening is requested
     if _published(db):
         raise HTTPException(409, "Wishes are closed: the results are published")
+    if (deadline := _deadline(db)) is not None and m.now() >= deadline:
+        raise HTTPException(409, "Wishes are closed: the deadline has passed")
     unknown = set(body.wishes) - set(db.scalars(select(m.University.id).where(m.University.id.in_(body.wishes))))
     if unknown:
         raise HTTPException(422, f"Unknown universities: {sorted(unknown)}")
@@ -141,7 +159,7 @@ def put_wishes(body: WishesIn, user: Student, db: Db):
     db.flush()
     student.wishes.extend(m.Wish(rank=i + 1, university_id=u) for i, u in enumerate(body.wishes))
     db.commit()
-    return {"wishes": body.wishes}
+    return _wishes_view(db, student)
 
 
 @api.get("/me/result")
@@ -153,6 +171,26 @@ def my_result(user: Student, db: Db):
 
 
 # ── admin area ───────────────────────────────────────────────────────────────
+class SettingsIn(BaseModel):
+    wishes_deadline: AwareDatetime | None  # with its time zone (otherwise 422); null reopens the wishes
+
+
+@api.get("/admin/settings")
+def get_settings(_: Admin, db: Db):
+    return {"wishes_deadline": _utc(_deadline(db))}
+
+
+@api.put("/admin/settings")
+def put_settings(body: SettingsIn, _: Admin, db: Db):
+    settings = db.get(m.Settings, 1) or m.Settings(id=1)
+    deadline = body.wishes_deadline
+    # A past date closes the wishes now, not retroactively: wishes may have changed since that date.
+    settings.wishes_deadline = max(deadline.astimezone(UTC).replace(tzinfo=None), m.now()) if deadline else None
+    db.add(settings)
+    db.commit()
+    return {"wishes_deadline": _utc(settings.wishes_deadline)}
+
+
 @api.get("/admin/configs")
 def list_configs(_: Admin, db: Db):
     return [{"id": c.id, "name": c.name, "config": c.config} for c in db.scalars(select(m.RuleConfig))]
@@ -230,6 +268,14 @@ def publish(run_id: int, _: Admin, db: Db):
     run = _run(db, run_id)
     if run.algorithm != "gale_shapley":
         raise HTTPException(409, "Only a Gale-Shapley (stable) run can be published")
+    # The run reads the wishes when it is computed: only a run computed after the deadline has the final wishes.
+    deadline = _deadline(db)
+    if deadline is None or m.now() < deadline:
+        raise HTTPException(409, "Wishes are still open: publish after the wishes deadline")
+    if run.created_at < deadline:
+        raise HTTPException(409, "This run was computed before the wishes deadline: start a new run")
+    if run.replay_of is not None:
+        raise HTTPException(409, "A replay uses the wishes of the original run: publish the original run")
     run.published_at = m.now()
     db.commit()
     return services.run_view(run)

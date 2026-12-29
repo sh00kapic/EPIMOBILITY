@@ -147,8 +147,11 @@ Five universities, in order: index 0 is the first choice.
 
 | Request | Response |
 |---|---|
-| `GET /api/me/wishes` | `{"wishes": ["U009", "U043", "U004", "U065", "U056"]}` |
-| `PUT /api/me/wishes` with `{"wishes": ["U010", "U003", "U042", "U007", "U099"]}` | `200`, the saved list |
+| `GET /api/me/wishes` | `{"wishes": ["U020", "U021", "U022", "U023", "U024"], "deadline": "2026-12-20T22:59:00+00:00", "open": true}` |
+| `PUT /api/me/wishes` with `{"wishes": ["U010", "U003", "U042", "U007", "U099"]}` | `200`, the same shape as `GET` |
+
+`deadline` is the closing date set by the administration, with its time zone (`null` while none is set). Show it in
+the student's local time. `open` says whether the list can still be changed: disable editing when it is `false`.
 
 `PUT` replaces the whole list in one step. The server checks it:
 
@@ -157,6 +160,7 @@ Five universities, in order: index 0 is the first choice.
 | not exactly 5 items | `422`, list shape, `type` `too_short` or `too_long` |
 | the same university twice | `422`, list shape, `msg` `Value error, the 5 wishes must be distinct` |
 | an unknown `id` | `422`, string shape: `Unknown universities: ['NOPE']` |
+| deadline passed | `409` `Wishes are closed: the deadline has passed` |
 | results already published | `409` `Wishes are closed: the results are published` |
 | called with an admin session | `403` |
 
@@ -211,6 +215,16 @@ were full with students who scored higher (you: 56.0; last admitted: 56.6, 61.8 
 ## Administration
 
 Admin role only; a student session gets `403`.
+
+### Wishes deadline
+
+| Request | Response |
+|---|---|
+| `GET /api/admin/settings` | `{"wishes_deadline": null}` until a deadline is set |
+| `PUT /api/admin/settings` with `{"wishes_deadline": "2026-12-20T23:59:00+01:00"}` | `200` `{"wishes_deadline": "2026-12-20T22:59:00+00:00"}` |
+
+The date must carry its time zone (`+01:00` for Paris in winter, or `Z`); without one, the API answers `422`.
+It is sent back in UTC. A date in the past closes the wishes now. `null` reopens them, unless results are published.
 
 ### Rule configurations
 
@@ -270,8 +284,8 @@ returns when the run is finished: about 0.1 s on the demo data, locally.
 | `fill_rate` | % of all seats filled |
 | `violations` | consistency checks of the engine; always empty, anything else is a bug to report |
 
-Dates are in UTC, without a time zone suffix. In JavaScript, `new Date("2026-12-08T16:10:19.143573")` reads them as
-local time: add the `Z` first (`new Date(value + "Z")`).
+The run dates are in UTC, without a time zone suffix. In JavaScript, `new Date("2026-12-08T16:10:19.143573")` reads
+them as local time: add the `Z` first (`new Date(value + "Z")`). The wishes deadline already carries its time zone.
 
 **Compare** returns `{"a": <run>, "b": <run>, "moved": [{"student_id": "S00010", "a": "U073", "b": "U000"}, …]}`.
 In `moved`, `a` and `b` are the universities obtained in each run, `null` when the student has none.
@@ -279,8 +293,18 @@ In `moved`, `a` and `b` are the universities obtained in each run, `null` when t
 **Replay** returns `{"run": <new run>, "identical": true, "engine_version": {"original": "1.0.1", "current": "1.0.1"}}`.
 The new run has `replay_of` set to the original. `identical` is `false` only if the engine changed in between.
 
-**Publish** makes this run the result every student sees, and closes wishes for good. Only a `gale_shapley` run can be
-published: a `boston` run returns `409`. Publishing another run later replaces the result.
+**Publish** makes this run the result every student sees, and closes wishes for good. Publishing another run later
+replaces the result. A run reads the wishes when it is computed, so the API publishes only a run that used the final
+wishes. Otherwise it answers `409`:
+
+| Case | `detail` |
+|---|---|
+| a `boston` run | `Only a Gale-Shapley (stable) run can be published` |
+| no deadline, or not passed yet | `Wishes are still open: publish after the wishes deadline` |
+| run computed before the deadline | `This run was computed before the wishes deadline: start a new run` |
+| a replay | `A replay uses the wishes of the original run: publish the original run` |
+
+The campaign therefore goes: set the deadline, wait for it, start the runs, compare them, publish one.
 
 ## Not built yet
 
@@ -292,17 +316,13 @@ building a screen that depends on one of them, so it is built first.
 | University page fields: city, country, GPS coordinates, photos with credits, description, cost of living, language of instruction, practical information | university page, map |
 | Catalogue filters other than `continent`: country, language, English level, cost of living, text search | map and list filters |
 | `ETag` and `304` on the catalogue | offline catalogue refresh |
-| A wishes deadline set by the administration | wishes screen (see the limitation below) |
 | Device registration for the push notification at publication | mobile notification |
 | `GET /api/admin/stats` (demand per university, distributions) | admin dashboard |
-| Admin management of students, universities and settings | admin back office |
+| Admin management of students and universities | admin back office |
 | Export of a run's assignments | admin run page |
 | Errors in one format, with a field for each error | every form |
 
 ## Known limitations
 
-- **Wishes saved between a run and its publication are ignored by that run.** The run uses the wishes as they were
-  when it was computed. A student who changes their list afterwards gets `200`, then sees a result explained with
-  their old list. The wishes deadline above will close this gap.
 - University names are placeholders until the real data is imported.
 - Continent values are in French, while the rest of the API is in English.
