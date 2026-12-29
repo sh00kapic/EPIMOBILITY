@@ -2,6 +2,7 @@
 
 rules/       → interpreted JSON configuration: weights, eliminatory thresholds, bonuses, tie-break;
                english.py: common English scale (CEFR bands), with its sources
+models/      → students and universities of the Gale-Shapley algorithm
 algorithms/  → Gale-Shapley and Boston on shared preprocessing, stability check, comparison, explanations
 benchmark/   → benchmark: per-algorithm times from 1,000 to 50,000 students, 68 checks
 Input data (universities, fictional students, seed) comes from `packages/generator`.

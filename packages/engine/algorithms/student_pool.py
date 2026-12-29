@@ -2,8 +2,8 @@
 from collections import deque
 from typing import override
 
-from packages.engine.models.Student import Student
-from packages.engine.models.University import University
+from ..models.Student import Student
+from ..models.University import University
 
 
 class StudentPool:

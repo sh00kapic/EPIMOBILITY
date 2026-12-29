@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 from collections import deque
 
-from packages.engine.algorithms.new_gale_shapley import StudentPool
-from packages.engine.models.Student import Student
-from packages.engine.models.University import University
+from engine.algorithms.student_pool import StudentPool
+from engine.models.Student import Student
+from engine.models.University import University
 
 
 def students_video_example() -> StudentPool:
@@ -215,3 +215,21 @@ def test_gale_shapley_multi():
     assert len(z.choices) == 5
     z.choices.sort()
     assert z.choices == ["b", "f", "l", "p", "q"]
+
+
+def test_each_university_has_its_own_number_of_seats():
+    """One seat at u1, two at u2: c is evicted from u1 by a, then takes the second seat of u2."""
+    students = StudentPool([Student("c", ["u1", "u2"]), Student("a", ["u1"]), Student("b", ["u2"])])
+    u1, u2 = University("u1", ["a", "c"], capacity=1), University("u2", ["b", "c"], capacity=2)
+    students.stable_marriage_multi([u1, u2])
+    assert u1.choices == ["a"]
+    assert sorted(u2.choices) == ["b", "c"]
+
+
+def test_a_university_without_seats_refuses_everyone():
+    """It used to raise ValueError. The student goes on to their next wish."""
+    student = Student("a", ["closed", "open"])
+    closed, opened = University("closed", ["a"], capacity=0), University("open", ["a"], capacity=1)
+    StudentPool([student]).stable_marriage_multi([closed, opened])
+    assert closed.choices == []
+    assert student.choice == "open"

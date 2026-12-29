@@ -143,7 +143,7 @@ Shared preprocessing (`algorithms.Problem`): validation of the configuration aga
 | | Gale-Shapley (students proposing, capacities) | Boston (immediate acceptance) |
 |---|---|---|
 | Principle | Each student proposes to their best remaining wish; the university tentatively keeps its best candidates up to its seats and evicts the worst one, who proposes again | Round 1: everyone applies to their 1st wish, final admissions; round 2: rejected students apply to their 2nd wish on the remaining seats; etc. |
-| Complexity | O(Σ wishes × log capacity), at most 5,000 proposals | O(Σ wishes × log) |
+| Complexity | O(Σ wishes × capacity), at most 5,000 proposals | O(Σ wishes × log) |
 | Properties | Stable (0 blocking pairs, guaranteed), optimal for students among stable assignments, not manipulable by them | Maximizes the number of 1st wishes served, but unstable and manipulable (incentive to "lie" about one's 1st wish) |
 | Role | Publication algorithm | Point of comparison in what-if mode; its publication is rejected (`409`) |
 
@@ -249,13 +249,13 @@ Fictional data treated as real: no export without the admin role, demo emails at
 
 ## 10. Performance
 
-Budget: preparation + assignment + stability check in under 500 ms for 1,000 × 100, so as to fit in the HTTP request (ADR-0004). Measured excluding the database, Apple M3, Python 3.14, median of 5 executions (a single one beyond 1,000 students), `docs/benchmark-results.md`:
+Budget: preparation + assignment + stability check in under 500 ms for 1,000 × 100, so as to fit in the HTTP request (ADR-0004). Measured excluding the database, Apple M3, Python 3.12, median of 5 executions (a single one beyond 1,000 students), `docs/benchmark-results.md`:
 
 | Instance | Gale-Shapley | Boston | of which blocking pair detection |
 |---|---:|---:|---:|
 | 1,000 × 100 (the required size) | ≈ 16 ms | ≈ 16 ms | 0.3 ms |
 | 10,000 × 1,000 | ≈ 0.2 s | ≈ 0.2 s | 3 ms |
-| 50,000 × 1,000 | ≈ 1.1 s | ≈ 1.1 s | 40 ms |
+| 50,000 × 1,000 | ≈ 1.3 s | ≈ 1.2 s | 40 ms |
 
 The time is dominated by preparation (scores, eligibility, candidate sorting), linear in Σ wishes. Ten times the required size fits in the budget; fifty times exceeds it: this is the threshold at which a task queue would be justified.
 
@@ -292,7 +292,9 @@ apps/api/
 └── Dockerfile             production image, built from the repository root
 packages/engine/
 ├── rules/                 configuration format, criteria, thresholds, bonuses, tie-break; english.py (CEFR scale)
-├── algorithms/            problem.py (shared preprocessing), gale_shapley.py, boston.py, stability.py, metrics.py
+├── algorithms/            problem.py (shared preprocessing), gale_shapley.py, student_pool.py, boston.py, stability.py,
+│                          metrics.py
+├── models/                Student.py, University.py: the two sides of the Gale-Shapley algorithm
 ├── benchmark/run.py       benchmark: time for 1,000 students and more, per algorithm
 └── tests/
 packages/generator/        fictional students and universities, seed, stress scenarios; tests/

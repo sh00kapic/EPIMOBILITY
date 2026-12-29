@@ -4,20 +4,20 @@
 
 | Scenario | Algorithm | 1st wish | Unassigned | Average rank | Blocking pairs | Fill rate | Preparation | Assignment | Blocking pair detection |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| nominal | gale_shapley | 62.9 % | 17.8 % | 1.388 | 0 | 73.7 % | 15.3 ms | 0.5 ms | 0.3 ms |
-| nominal | boston | 68.9 % | 18.5 % | 1.248 | 116 | 73.1 % | 15.3 ms | 0.5 ms | 0.3 ms |
-| oversubscribed | gale_shapley | 49.0 % | 20.3 % | 1.733 | 0 | 71.5 % | 14.5 ms | 0.4 ms | 0.3 ms |
-| oversubscribed | boston | 53.0 % | 22.1 % | 1.601 | 76 | 69.9 % | 14.5 ms | 0.6 ms | 0.3 ms |
-| weak_english | gale_shapley | 43.1 % | 34.7 % | 1.496 | 0 | 58.6 % | 14.1 ms | 0.4 ms | 0.3 ms |
-| weak_english | boston | 46.2 % | 35.4 % | 1.418 | 43 | 57.9 % | 14.1 ms | 0.6 ms | 0.3 ms |
-| tight_capacity | gale_shapley | 55.5 % | 27.8 % | 1.402 | 0 | 80.5 % | 15.1 ms | 0.5 ms | 0.4 ms |
-| tight_capacity | boston | 64.1 % | 28.3 % | 1.16 | 250 | 79.9 % | 15.1 ms | 0.6 ms | 0.3 ms |
-| abundant | gale_shapley | 71.7 % | 13.7 % | 1.257 | 0 | 25.8 % | 15.2 ms | 0.4 ms | 0.2 ms |
-| abundant | boston | 71.7 % | 13.7 % | 1.257 | 0 | 25.8 % | 15.2 ms | 0.5 ms | 0.2 ms |
-| ties | gale_shapley | 71.0 % | 3.2 % | 1.51 | 0 | 86.8 % | 17.5 ms | 0.6 ms | 0.3 ms |
-| ties | boston | 78.4 % | 5.8 % | 1.322 | 166 | 84.5 % | 17.5 ms | 0.6 ms | 0.3 ms |
-| nominal + overrides | gale_shapley | 62.6 % | 17.6 % | 1.409 | 0 | 73.9 % | 17.4 ms | 0.5 ms | 0.3 ms |
-| nominal + overrides | boston | 68.9 % | 18.5 % | 1.254 | 125 | 73.1 % | 17.4 ms | 0.5 ms | 0.3 ms |
+| nominal | gale_shapley | 62.9 % | 17.8 % | 1.388 | 0 | 73.7 % | 14.9 ms | 1.2 ms | 0.3 ms |
+| nominal | boston | 68.9 % | 18.5 % | 1.248 | 116 | 73.1 % | 14.9 ms | 0.6 ms | 0.2 ms |
+| oversubscribed | gale_shapley | 49.0 % | 20.3 % | 1.733 | 0 | 71.5 % | 14.0 ms | 1.0 ms | 0.3 ms |
+| oversubscribed | boston | 53.0 % | 22.1 % | 1.601 | 76 | 69.9 % | 14.0 ms | 0.6 ms | 0.3 ms |
+| weak_english | gale_shapley | 43.1 % | 34.7 % | 1.496 | 0 | 58.6 % | 13.8 ms | 0.8 ms | 0.3 ms |
+| weak_english | boston | 46.2 % | 35.4 % | 1.418 | 43 | 57.9 % | 13.8 ms | 0.6 ms | 0.3 ms |
+| tight_capacity | gale_shapley | 55.5 % | 27.8 % | 1.402 | 0 | 80.5 % | 15.5 ms | 1.4 ms | 0.3 ms |
+| tight_capacity | boston | 64.1 % | 28.3 % | 1.16 | 250 | 79.9 % | 15.5 ms | 0.6 ms | 0.3 ms |
+| abundant | gale_shapley | 71.7 % | 13.7 % | 1.257 | 0 | 25.8 % | 15.1 ms | 0.8 ms | 0.2 ms |
+| abundant | boston | 71.7 % | 13.7 % | 1.257 | 0 | 25.8 % | 15.1 ms | 0.5 ms | 0.2 ms |
+| ties | gale_shapley | 71.0 % | 3.2 % | 1.51 | 0 | 86.8 % | 17.0 ms | 1.7 ms | 0.3 ms |
+| ties | boston | 78.4 % | 5.8 % | 1.322 | 166 | 84.5 % | 17.0 ms | 0.6 ms | 0.3 ms |
+| nominal + overrides | gale_shapley | 62.6 % | 17.6 % | 1.409 | 0 | 73.9 % | 17.2 ms | 1.2 ms | 0.3 ms |
+| nominal + overrides | boston | 68.9 % | 18.5 % | 1.254 | 125 | 73.1 % | 17.2 ms | 0.6 ms | 0.3 ms |
 
 How to read this: Boston maximizes first wishes but creates blocking pairs (a student and a university that would prefer each other to their assignment). Gale-Shapley never creates any, at the cost of a few first wishes.
 
@@ -32,12 +32,12 @@ How to read this: Boston maximizes first wishes but creates blocking pairs (a st
 
 | Students | Universities | Algorithm | Preparation | Assignment | Blocking pair detection | Total |
 |---:|---:|---|---:|---:|---:|---:|
-| 1 000 | 100 | gale_shapley | 15 ms | 0 ms | 0 ms | 16 ms |
+| 1 000 | 100 | gale_shapley | 15 ms | 1 ms | 0 ms | 16 ms |
 | 1 000 | 100 | boston | 15 ms | 1 ms | 0 ms | 16 ms |
-| 10 000 | 1 000 | gale_shapley | 175 ms | 6 ms | 3 ms | 184 ms |
-| 10 000 | 1 000 | boston | 175 ms | 6 ms | 3 ms | 184 ms |
-| 50 000 | 1 000 | gale_shapley | 974 ms | 62 ms | 40 ms | 1077 ms |
-| 50 000 | 1 000 | boston | 974 ms | 49 ms | 40 ms | 1063 ms |
+| 10 000 | 1 000 | gale_shapley | 185 ms | 15 ms | 3 ms | 203 ms |
+| 10 000 | 1 000 | boston | 185 ms | 7 ms | 4 ms | 196 ms |
+| 50 000 | 1 000 | gale_shapley | 1075 ms | 220 ms | 41 ms | 1336 ms |
+| 50 000 | 1 000 | boston | 1075 ms | 56 ms | 38 ms | 1169 ms |
 
 ## 3. Correctness checks: 68/68 passed
 
@@ -65,7 +65,7 @@ How to read this: Boston maximizes first wishes but creates blocking pairs (a st
 - ✅ tight_capacity/gale_shapley: invariants (wishes, eligibility, capacities)
 - ✅ tight_capacity/gale_shapley: explanations consistent with the cutoffs
 - ✅ tight_capacity/gale_shapley: 0 blocking pairs (stability) — 0
-- ✅ tight_capacity/gale_shapley: budget 500 ms (preparation + assignment + check) — 16 ms
+- ✅ tight_capacity/gale_shapley: budget 500 ms (preparation + assignment + check) — 17 ms
 - ✅ tight_capacity/boston: invariants (wishes, eligibility, capacities)
 - ✅ tight_capacity/boston: explanations consistent with the cutoffs
 - ✅ tight_capacity: Boston serves at least as many 1st wishes as Gale-Shapley (theoretical property) — boston 64.1 vs GS 55.5
@@ -79,14 +79,14 @@ How to read this: Boston maximizes first wishes but creates blocking pairs (a st
 - ✅ ties/gale_shapley: invariants (wishes, eligibility, capacities)
 - ✅ ties/gale_shapley: explanations consistent with the cutoffs
 - ✅ ties/gale_shapley: 0 blocking pairs (stability) — 0
-- ✅ ties/gale_shapley: budget 500 ms (preparation + assignment + check) — 18 ms
+- ✅ ties/gale_shapley: budget 500 ms (preparation + assignment + check) — 19 ms
 - ✅ ties/boston: invariants (wishes, eligibility, capacities)
 - ✅ ties/boston: explanations consistent with the cutoffs
 - ✅ ties: Boston serves at least as many 1st wishes as Gale-Shapley (theoretical property) — boston 78.4 vs GS 71.0
 - ✅ nominal + overrides/gale_shapley: invariants (wishes, eligibility, capacities)
 - ✅ nominal + overrides/gale_shapley: explanations consistent with the cutoffs
 - ✅ nominal + overrides/gale_shapley: 0 blocking pairs (stability) — 0
-- ✅ nominal + overrides/gale_shapley: budget 500 ms (preparation + assignment + check) — 18 ms
+- ✅ nominal + overrides/gale_shapley: budget 500 ms (preparation + assignment + check) — 19 ms
 - ✅ nominal + overrides/boston: invariants (wishes, eligibility, capacities)
 - ✅ nominal + overrides/boston: explanations consistent with the cutoffs
 - ✅ nominal + overrides: Boston serves at least as many 1st wishes as Gale-Shapley (theoretical property) — boston 68.9 vs GS 62.6
@@ -112,6 +112,6 @@ How to read this: Boston maximizes first wishes but creates blocking pairs (a st
 
 ## Environment
 
-- Python 3.14.5, arm64, Darwin 27.0.0
+- Python 3.12.15, arm64, Darwin 27.0.0
 - Times: median of 5 executions (only 1 execution above 1,000 students), `time.perf_counter`; times vary from one machine and one execution to another, only the checks are comparable between two reports
-- Generated by `pnpm bench` on 2026-10-26 17:26
+- Generated by `pnpm bench` on 2026-12-29 13:23

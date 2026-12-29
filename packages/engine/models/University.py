@@ -3,7 +3,7 @@ import math
 
 
 class University:
-    def __init__(self, name: str, preferences: list[str]):
+    def __init__(self, name: str, preferences: list[str], capacity: int = 5):
         """
         Initialize the university. An university may accept a
         certain number of student. It could also reject depending
@@ -16,10 +16,11 @@ class University:
         preferences: the university preferences in term of students.
         Beware, this list MUST be sorted. The lower the student index,
         the best the student profile is, for the university at least.
+        capacity: the number of seats, for the multi-seat version.
         """
         self.name: str = name
         self.preferences: list[str] = preferences
-        self.capacity: int = 5
+        self.capacity: int = capacity
         self.choice: str | None = None
         self.rank: dict[str, int] = {s: i for i, s in enumerate(preferences)}
         self.choices: list[str] = []
@@ -111,6 +112,8 @@ class University:
         Args:
         s: the pretendant student name
         """
+        if self.capacity == 0:
+            return False
         if len(self.choices) < self.capacity:
             return s in self.rank
         return self.get_uni_index_preferences(s) < self.get_lowest_rank_student()

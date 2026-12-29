@@ -11,6 +11,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions: [sem
 - Pre-commit hooks (format, lint, secrets) and Conventional Commits check, locally and in CI.
 - Matching engine (`packages/engine`): JSON rules configurable without code, Gale-Shapley and Boston,
   automatic stability check, per-wish explanations, benchmark.
+- Gale-Shapley written with students and universities (`student_pool.py`, `models/`), each university with its own
+  number of seats. The API and the benchmark use it; the assignments are the same as before.
 - Reproducible generator of fictional students and stress scenarios (`packages/generator`).
 - QS Asia ranking export, Wikidata suggestions and credited Wikimedia campus photos (`scraping-test/`).
 - Proof-of-concept API (`apps/api`): cookie and Bearer sessions, student and admin roles, catalogue, wishes,
