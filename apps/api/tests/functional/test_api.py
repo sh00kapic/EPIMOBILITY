@@ -303,7 +303,21 @@ def test_run_input_errors(client, admin):
     assert (bad_cfg.status_code, bad_algo.status_code) == (404, 422)
 
 
-# ── database → engine contract (the real replay contract, §4) ────────────────
+def test_run_seed_must_fit_the_column(client, admin):
+    def post(**extra):
+        body = {"config_id": DEFAULT_ID, "algorithm": "gale_shapley", **extra}
+        return client.post("/api/admin/runs", json=body, headers=admin)
+
+    for bad in (-1, 2147483648):
+        r = post(seed=bad)
+        assert r.status_code == 422, r.text
+        assert any(error["loc"] == ["body", "seed"] for error in r.json()["detail"])
+    for ok in (0, 2147483647):
+        assert post(seed=ok).status_code == 201
+    assert post().status_code == 201  # no seed at all
+
+
+# ── database → engine contract (the real replay contract, §4) ──────────────────
 def test_db_to_engine_mapping_is_lossless():
     """What the engine reads from the database is exactly what the generator produced, bit for bit."""
     from sqlalchemy import create_engine

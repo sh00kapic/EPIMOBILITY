@@ -226,7 +226,7 @@ def put_attributes(values: dict[str, dict], _: Admin, db: Db):
 class RunIn(BaseModel):
     config_id: str
     algorithm: Literal[tuple(algorithms.ALGORITHMS)]  # type: ignore[valid-type]
-    seed: int | None = None
+    seed: int | None = Field(default=None, ge=0, le=2147483647)  # the column is a 32-bit integer
 
 
 def _run(db, run_id: int) -> m.Run:

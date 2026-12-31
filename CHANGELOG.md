@@ -35,6 +35,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions: [sem
 
 ### Fixed
 
+- API: starting a run with a seed below 0 or above 2147483647 is rejected with a 422 naming `seed`; it used to
+  answer 500 on PostgreSQL, whose integer column cannot hold the value.
 - Publication: a wish changed after a run used to be accepted, then ignored by that run once published; the
   student saw a result explained with their old wishes. Only a run computed after the wishes deadline can now be
   published (not a replay, which reuses the original wishes).
