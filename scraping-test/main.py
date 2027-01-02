@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Collect the QS Asia ranking used by the campus photo scraper."""
+"""Collect the QS regional rankings; the Asia one is used by the campus photo scraper."""
 
 import csv
 import time
@@ -8,9 +8,16 @@ from pathlib import Path
 import requests
 
 HERE = Path(__file__).resolve().parent
-RANKINGS = HERE / "asia_university_rankings.csv"
-USER_AGENT = "EpiMobility/0.1 (https://github.com/sh00kapic/EPIMOBILITY; university photos)"
 QS = "https://www.topuniversities.com"
+COLUMNS = ["Rank", "Title", "Country", "City", "Overall Score", "NID", "Source"]
+# (page slug, QS ranking nid)
+RANKINGS = [
+    ("asia-university-rankings", "4085811"),
+    ("europe-university-rankings", "4104407"),
+    ("sub-saharan-africa-university-rankings", "4104268"),
+    ("latin-america-caribbean-overall", "4167865"),
+    ("arab-region-university-rankings", "4169418"),
+]
 
 
 def get(session, url, **params):
@@ -38,7 +45,7 @@ def write_csv(path, columns, rows):
         temp.unlink(missing_ok=True)
 
 
-def rankings(session):
+def rankings(session, slug, ranking_nid):
     session.headers.update(
         {
             "User-Agent": (
@@ -46,14 +53,14 @@ def rankings(session):
             ),
             "Accept": "*/*",
             "X-Requested-With": "XMLHttpRequest",
-            "Referer": "https://www.topuniversities.com/asia-university-rankings?tab=indicators&sort_by=rank&order_by=asc",
+            "Referer": f"{QS}/{slug}?tab=indicators&sort_by=rank&order_by=asc",
             "sec-ch-ua": '"Chromium";v="152", "Not?A_Brand";v="24", "Google Chrome";v="152"',
             "sec-ch-ua-mobile": "?0",
             "sec-ch-ua-platform": '"Linux"',
         }
     )
     params = {
-        "nid": "4085811",
+        "nid": ranking_nid,
         "page": 0,
         "items_per_page": 100,
         "tab": "indicators",
@@ -87,13 +94,13 @@ def rankings(session):
         nodes = data["score_nodes"]
         count += len(nodes)
         if not nodes or int(data["current_page"]) != page or int(data["total_record"]) != total or count > total:
-            raise ValueError(f"Inconsistent QS data on page {page}")
+            raise ValueError(f"Inconsistent QS data for {slug} on page {page}")
         for node in nodes:
             nid = str(node.get("nid") or "")
             if not nid and not node.get("title"):
                 continue  # QS includes anonymous, rank-only placeholders.
             if not nid.isascii() or not nid.isdigit() or nid in seen or not node.get("title"):
-                raise ValueError(f"Invalid or duplicate QS entry on page {page}: {nid!r}")
+                raise ValueError(f"Invalid or duplicate QS entry for {slug} on page {page}: {nid!r}")
             seen.add(nid)
             path = node["path"]
             if not path.startswith("/universities/"):
@@ -111,10 +118,12 @@ def rankings(session):
         if count < total:
             time.sleep(0.5)
     if not seen:
-        raise ValueError("No identifiable universities in the QS response")
-    print(f"QS Asia: {len(seen)} universities, {total - len(seen)} unnamed rows skipped.")
+        raise ValueError(f"No identifiable universities in the QS response for {slug}")
+    print(f"{slug}: {len(seen)} universities, {total - len(seen)} unnamed rows skipped.")
 
 
 if __name__ == "__main__":
     with requests.Session() as session:
-        write_csv(RANKINGS, ["Rank", "Title", "Country", "City", "Overall Score", "NID", "Source"], rankings(session))
+        for slug, ranking_nid in RANKINGS:
+            path = HERE / f"{slug.replace('-', '_')}.csv"
+            write_csv(path, COLUMNS, rankings(session, slug, ranking_nid))
